@@ -30,15 +30,16 @@ class PodConfigAdapter extends TypeAdapter<PodConfig> {
       price: fields[10] as double,
       imagePath: fields[11] as String?,
       flavorTags: (fields[12] as List).cast<String>(),
-      syncStatus: fields[14] as String? ?? 'synced',
-      isDeleted: fields[15] as bool? ?? false,
+      syncStatus: fields[14] as String,
+      isDeleted: fields[15] as bool,
+      podPrice: fields[16] as double,
     );
   }
 
   @override
   void write(BinaryWriter writer, PodConfig obj) {
     writer
-      ..writeByte(15)
+      ..writeByte(16)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -68,7 +69,9 @@ class PodConfigAdapter extends TypeAdapter<PodConfig> {
       ..writeByte(14)
       ..write(obj.syncStatus)
       ..writeByte(15)
-      ..write(obj.isDeleted);
+      ..write(obj.isDeleted)
+      ..writeByte(16)
+      ..write(obj.podPrice);
   }
 
   @override

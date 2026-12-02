@@ -76,7 +76,7 @@ class _ArchiveTile extends StatelessWidget {
     final provider = context.read<PodProvider>();
     final subtitle = [
       config.deviceName,
-      if (config.price > 0) formatRupiah(config.price),
+      if (config.totalPrice > 0) formatRupiah(config.totalPrice),
     ].join(' • ');
     return AppCard(
       padding: const EdgeInsets.only(left: Sp.l, top: Sp.xs, bottom: Sp.xs),

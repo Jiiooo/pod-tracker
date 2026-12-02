@@ -250,7 +250,7 @@ class PodProvider with ChangeNotifier {
       a.liquidName == b.liquidName && a.optimalWattage == b.optimalWattage &&
       a.airflowLevel == b.airflowLevel && a.flavorRating == b.flavorRating &&
       a.dateStarted == b.dateStarted && a.isStillActive == b.isStillActive &&
-      a.price == b.price && a.imagePath == b.imagePath &&
+      a.price == b.price && a.podPrice == b.podPrice && a.imagePath == b.imagePath &&
       a.flavorTags.join('\u0000') == b.flavorTags.join('\u0000');
 
   PodConfig _copyPending(PodConfig c, {bool deleted = false}) => PodConfig(
@@ -259,6 +259,7 @@ class PodProvider with ChangeNotifier {
         optimalWattage: c.optimalWattage, airflowLevel: c.airflowLevel,
         flavorRating: c.flavorRating, dateStarted: c.dateStarted,
         isStillActive: c.isStillActive, price: c.price,
+        podPrice: c.podPrice,
         imagePath: c.imagePath, flavorTags: List<String>.from(c.flavorTags),
         syncStatus: 'pending', isDeleted: deleted,
       );
@@ -376,13 +377,13 @@ class PodProvider with ChangeNotifier {
     } else if (_sortBy == 'rating') {
       active.sort((a, b) => b.flavorRating.compareTo(a.flavorRating));
     } else if (_sortBy == 'price') {
-      active.sort((a, b) => a.price.compareTo(b.price));
+      active.sort((a, b) => a.totalPrice.compareTo(b.totalPrice));
     }
     _activeCache = active;
     _archivedCache = live.where((c) => !c.isStillActive && tagOk(c)).toList();
   }
 
-  double get totalExpense => _configs.where((c) => !c.isDeleted).fold(0.0, (sum, item) => sum + item.price);
+  double get totalExpense => _configs.where((c) => !c.isDeleted).fold(0.0, (sum, item) => sum + item.totalPrice);
 
   // --- 4. ARSIP & EXPORT CSV ---
   Future<void> archiveConfig(String id) async {
