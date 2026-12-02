@@ -50,14 +50,21 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
   String? _currentImagePath;
 
   List<String> _selectedTags = [];
-  final List<String> _availableTags = ['Fruity', 'Creamy', 'Mint', 'Tobacco', 'Pastry', 'Beverage'];
+  final List<String> _availableTags = [
+    'Fruity',
+    'Creamy',
+    'Mint',
+    'Tobacco',
+    'Pastry',
+    'Beverage',
+  ];
 
   String _selectedDevice = 'Oxva Nexlim';
   final List<String> _deviceOptions = [
     'Oxva Nexlim',
     'Oxva Xlim Ultra 3',
     'Thelema Nano Lost Vape',
-    'Lainnya'
+    'Lainnya',
   ];
 
   @override
@@ -67,9 +74,15 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     final source = widget.configToEdit ?? widget.prefillFrom;
 
     _liquidController = TextEditingController(text: source?.liquidName ?? '');
-    _resistanceController = TextEditingController(text: source?.resistance.toString() ?? '');
-    _wattageController = TextEditingController(text: source?.optimalWattage.toString() ?? '');
-    _priceController = TextEditingController(text: source?.price.toInt().toString() ?? '');
+    _resistanceController = TextEditingController(
+      text: source?.resistance.toString() ?? '',
+    );
+    _wattageController = TextEditingController(
+      text: source?.optimalWattage.toString() ?? '',
+    );
+    _priceController = TextEditingController(
+      text: source?.price.toInt().toString() ?? '',
+    );
     _customDeviceController = TextEditingController();
 
     if (source != null) {
@@ -103,7 +116,12 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
 
   Future<void> _pickImage(ImageSource source) async {
     final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: source, imageQuality: 70, maxWidth: 1280, maxHeight: 1280);
+    final pickedFile = await picker.pickImage(
+      source: source,
+      imageQuality: 70,
+      maxWidth: 1280,
+      maxHeight: 1280,
+    );
 
     if (pickedFile != null) {
       setState(() {
@@ -122,7 +140,6 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     );
   }
 
-
   void _scrollToFirstError() {
     final fields = [
       (_customDeviceKey, _customDeviceFocus),
@@ -134,8 +151,12 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
       final ctx = key.currentContext;
       if (key.currentState?.hasError == true && ctx != null) {
         HapticFeedback.lightImpact();
-        Scrollable.ensureVisible(ctx,
-            duration: Motion.normal, curve: Motion.curve, alignment: 0.2);
+        Scrollable.ensureVisible(
+          ctx,
+          duration: Motion.normal,
+          curve: Motion.curve,
+          alignment: 0.2,
+        );
         focus.requestFocus();
         return;
       }
@@ -145,7 +166,9 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
   void _saveData() async {
     if (!_formKey.currentState!.validate()) {
       setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToFirstError());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToFirstError(),
+      );
       return;
     }
     {
@@ -175,28 +198,35 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
         airflowLevel: _airflow,
         flavorRating: _rating,
         dateStarted: _selectedDate,
-        price: _priceController.text.isEmpty ? 0.0 : double.parse(_priceController.text),
+        price: _priceController.text.isEmpty
+            ? 0.0
+            : double.parse(_priceController.text),
         imagePath: _currentImagePath, // <--- MASUKKAN PATH/LINK TERBARU
         flavorTags: _selectedTags,
       );
 
       if (widget.configToEdit != null) {
-        provider.updateConfig(newData); // Memanggil updateConfig dengan data baru
+        provider.updateConfig(
+          newData,
+        ); // Memanggil updateConfig dengan data baru
       } else {
         provider.addConfig(newData);
       }
 
       // The dialog closes itself; only pop this form afterwards.
-      await showSuccessAnimation(context, widget.configToEdit != null ? 'Data Diperbarui!' : 'Berhasil Disimpan!');
+      await showSuccessAnimation(
+        context,
+        widget.configToEdit != null ? 'Data Diperbarui!' : 'Berhasil Disimpan!',
+      );
       if (mounted) Navigator.pop(context);
     }
   }
 
   Widget _buildHistoryHint() {
     final history = context.read<PodProvider>().historyFor(
-          _liquidController.text,
-          excludeId: widget.configToEdit?.id,
-        );
+      _liquidController.text,
+      excludeId: widget.configToEdit?.id,
+    );
     if (history == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6, left: 4),
@@ -234,82 +264,104 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
         autovalidateMode: _autovalidate,
         child: MaxWidth(
           width: 640,
-          child: ListView(
+          // Not a lazy ListView: every field must be built so Form.validate()
+          // sees them all, even on short screens.
+          child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.xxl),
-            children: [
-              ImagePickerCard(
-                  imagePath: _currentImagePath, onTap: _showImageSourceDialog),
-              const SizedBox(height: Sp.xl),
-              FormSection(label: 'Perangkat', children: [
-                DeviceSelector(
-                  selectedDevice: _selectedDevice,
-                  options: _deviceOptions,
-                  customController: _customDeviceController,
-                  customFieldKey: _customDeviceKey,
-                  customFocusNode: _customDeviceFocus,
-                  onChanged: (value) => setState(() {
-                    _selectedDevice = value;
-                    if (_selectedDevice != 'Lainnya') {
-                      _customDeviceController.clear();
-                    }
-                  }),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ImagePickerCard(
+                  imagePath: _currentImagePath,
+                  onTap: _showImageSourceDialog,
                 ),
-                const SizedBox(height: Sp.m),
-                StartDateCard(date: _selectedDate, onTap: _pickDate),
-              ]),
-              const SizedBox(height: Sp.xl),
-              FormSection(label: 'Liquid', children: [
-                TextFormField(
-                  key: _liquidKey,
-                  focusNode: _liquidFocus,
-                  controller: _liquidController,
-                  decoration: const InputDecoration(labelText: 'Nama liquid'),
-                  validator: (value) => value!.isEmpty ? 'Wajib diisi' : null,
-                  onChanged: (_) => setState(() {}),
+                const SizedBox(height: Sp.xl),
+                FormSection(
+                  label: 'Perangkat',
+                  children: [
+                    DeviceSelector(
+                      selectedDevice: _selectedDevice,
+                      options: _deviceOptions,
+                      customController: _customDeviceController,
+                      customFieldKey: _customDeviceKey,
+                      customFocusNode: _customDeviceFocus,
+                      onChanged: (value) => setState(() {
+                        _selectedDevice = value;
+                        if (_selectedDevice != 'Lainnya') {
+                          _customDeviceController.clear();
+                        }
+                      }),
+                    ),
+                    const SizedBox(height: Sp.m),
+                    StartDateCard(date: _selectedDate, onTap: _pickDate),
+                  ],
                 ),
-                _buildHistoryHint(),
-                const SizedBox(height: Sp.l),
-                FlavorTagSelector(
-                  availableTags: _availableTags,
-                  selectedTags: _selectedTags,
-                  onToggle: (tag, selected) => setState(() {
-                    if (selected) {
-                      _selectedTags.add(tag);
-                    } else {
-                      _selectedTags.remove(tag);
-                    }
-                  }),
+                const SizedBox(height: Sp.xl),
+                FormSection(
+                  label: 'Liquid',
+                  children: [
+                    TextFormField(
+                      key: _liquidKey,
+                      focusNode: _liquidFocus,
+                      controller: _liquidController,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama liquid',
+                      ),
+                      validator: (value) =>
+                          value!.isEmpty ? 'Wajib diisi' : null,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    _buildHistoryHint(),
+                    const SizedBox(height: Sp.l),
+                    FlavorTagSelector(
+                      availableTags: _availableTags,
+                      selectedTags: _selectedTags,
+                      onToggle: (tag, selected) => setState(() {
+                        if (selected) {
+                          _selectedTags.add(tag);
+                        } else {
+                          _selectedTags.remove(tag);
+                        }
+                      }),
+                    ),
+                    const SizedBox(height: Sp.l),
+                    TextFormField(
+                      controller: _priceController,
+                      style: context.text.bodyMedium?.copyWith(
+                        fontFeatures: AppTokens.tabular,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Harga (Rp)',
+                        prefixText: 'Rp ',
+                      ),
+                      keyboardType: TextInputType.number,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: Sp.l),
-                TextFormField(
-                  controller: _priceController,
-                  style: context.text.bodyMedium
-                      ?.copyWith(fontFeatures: AppTokens.tabular),
-                  decoration: const InputDecoration(
-                      labelText: 'Harga (Rp)', prefixText: 'Rp '),
-                  keyboardType: TextInputType.number,
+                const SizedBox(height: Sp.xl),
+                FormSection(
+                  label: 'Setelan',
+                  children: [
+                    ResistanceWattageRow(
+                      resistanceController: _resistanceController,
+                      wattageController: _wattageController,
+                      resistanceKey: _resistanceKey,
+                      wattageKey: _wattageKey,
+                      resistanceFocus: _resistanceFocus,
+                      wattageFocus: _wattageFocus,
+                    ),
+                    const SizedBox(height: Sp.m),
+                    AirflowAndRatingSection(
+                      airflow: _airflow,
+                      rating: _rating,
+                      onAirflowChanged: (val) => setState(() => _airflow = val),
+                      onRatingChanged: (val) => setState(() => _rating = val),
+                    ),
+                  ],
                 ),
-              ]),
-              const SizedBox(height: Sp.xl),
-              FormSection(label: 'Setelan', children: [
-                ResistanceWattageRow(
-                  resistanceController: _resistanceController,
-                  wattageController: _wattageController,
-                  resistanceKey: _resistanceKey,
-                  wattageKey: _wattageKey,
-                  resistanceFocus: _resistanceFocus,
-                  wattageFocus: _wattageFocus,
-                ),
-                const SizedBox(height: Sp.m),
-                AirflowAndRatingSection(
-                  airflow: _airflow,
-                  rating: _rating,
-                  onAirflowChanged: (val) => setState(() => _airflow = val),
-                  onRatingChanged: (val) => setState(() => _rating = val),
-                ),
-              ]),
-            ],
+              ],
+            ),
           ),
         ),
       ),
