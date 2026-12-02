@@ -11,8 +11,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 class PodProvider with ChangeNotifier {
-  final Box<PodConfig> _box = Hive.box<PodConfig>('podBox');
-  final _supabase = Supabase.instance.client;
+  final Box<PodConfig> _box;
+  final SupabaseClient _supabase;
+  final String? Function()? _userIdOverride;
 
   List<PodConfig> _configs = [];
   List<PodConfig> get configs => _configs;
@@ -31,10 +32,21 @@ class PodProvider with ChangeNotifier {
   List<PodConfig> _archivedCache = const [];
   List<String> _tagsCache = const [];
 
-  String? get _currentUserId => _supabase.auth.currentUser?.id;
+  /// Id user yang sedang login (null bila belum login).
+  String? get currentUserId =>
+      (_userIdOverride ?? () => _supabase.auth.currentUser?.id)();
+  String? get _currentUserId => currentUserId;
 
-  PodProvider() {
-    syncData(); // Panggil fungsi publik
+  /// Parameter opsional hanya untuk pengujian; default-nya global aplikasi.
+  PodProvider({
+    Box<PodConfig>? box,
+    SupabaseClient? client,
+    bool autoSync = true,
+    String? Function()? currentUserId,
+  })  : _box = box ?? Hive.box<PodConfig>('podBox'),
+        _supabase = client ?? Supabase.instance.client,
+        _userIdOverride = currentUserId {
+    if (autoSync) syncData(); // Panggil fungsi publik
   }
 
   String? _syncError;

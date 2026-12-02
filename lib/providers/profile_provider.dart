@@ -7,7 +7,12 @@ import 'package:image_cropper/image_cropper.dart'; // <-- Import package cropper
 import '../utils/photo_storage.dart';
 
 class ProfileProvider extends ChangeNotifier {
-  final _supabase = Supabase.instance.client;
+  final SupabaseClient _supabase;
+  final Box? _settingsOverride;
+  final String? Function()? _userIdOverride;
+
+  String? get _uid =>
+      (_userIdOverride ?? () => _supabase.auth.currentUser?.id)();
 
   String _nickname = '';
   String _bio = '';
@@ -24,11 +29,11 @@ class ProfileProvider extends ChangeNotifier {
 
   // Last profile from the server, cached per user in the `settings` box so
   // the app opens normally offline.
-  Box get _settings => Hive.box('settings');
+  Box get _settings => _settingsOverride ?? Hive.box('settings');
   String _cacheKey(String uid) => 'profile_$uid';
 
   void _writeCache() {
-    final uid = _supabase.auth.currentUser?.id;
+    final uid = _uid;
     if (uid == null) return;
     _settings.put(_cacheKey(uid),
         {'nickname': _nickname, 'bio': _bio, 'avatar_url': _avatarUrl});
@@ -49,7 +54,18 @@ class ProfileProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isUploading => _isUploading;
 
-  ProfileProvider() {
+  /// True hanya bila server mengonfirmasi profil kosong: saat itulah layar
+  /// profil wajib dipaksakan. Offline tanpa cache tidak memaksa apa pun.
+  bool get mustCompleteProfile => _profileKnown && _nickname.isEmpty;
+
+  /// Parameter opsional hanya untuk pengujian; default-nya global aplikasi.
+  ProfileProvider({
+    SupabaseClient? client,
+    Box? settings,
+    String? Function()? currentUserId,
+  })  : _supabase = client ?? Supabase.instance.client,
+        _settingsOverride = settings,
+        _userIdOverride = currentUserId {
     loadProfile();
   }
 
@@ -57,7 +73,7 @@ class ProfileProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      final userId = _supabase.auth.currentUser!.id;
+      final userId = _uid!;
       // Show the cached profile immediately, then refresh from the server.
       _profileKnown = _readCache(userId);
       final data = await _supabase.from('profiles').select().eq('id', userId).maybeSingle();
