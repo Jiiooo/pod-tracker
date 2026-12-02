@@ -235,7 +235,7 @@ void main() {
     testWidgets(
         'simpan dengan resistance kosong di layar pendek: field resistance terlihat dan fokus',
         (tester) async {
-      tester.view.physicalSize = const Size(400, 1000);
+      tester.view.physicalSize = const Size(400, 700);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       // Font uji (Ahem) lebih lebar dari font asli: abaikan overflow dropdown.
@@ -262,11 +262,12 @@ void main() {
       await tester.enterText(
           find.widgetWithText(TextFormField, 'Nama liquid'), 'Mangga');
       await tester.pump();
-      // Layar 1000 tinggi: field resistance sudah dibangun tetapi di luar
-      // layar (di layar lebih pendek ListView belum membangunnya sama sekali).
+      // Layar pendek: field resistance berada di luar layar. Dulu ListView
+      // tidak membangunnya, sehingga validate() melewatinya dan Simpan
+      // melempar FormatException; kini semua field selalu dibangun.
       final field = find.widgetWithText(TextFormField, 'Resistance (Ω)',
           skipOffstage: false);
-      expect(tester.getRect(field).top, greaterThan(1000 - 80));
+      expect(tester.getRect(field).top, greaterThan(700 - 80));
 
       await tester.tap(find.text('Simpan setingan'));
       await tester.pumpAndSettle();
@@ -274,7 +275,7 @@ void main() {
       expect(field, findsOneWidget);
       final rect = tester.getRect(field);
       expect(rect.top, greaterThanOrEqualTo(0));
-      expect(rect.bottom, lessThanOrEqualTo(1000 - 80));
+      expect(rect.bottom, lessThanOrEqualTo(700 - 80));
       final editable = tester.widget<EditableText>(
           find.descendant(of: field, matching: find.byType(EditableText)));
       expect(editable.focusNode.hasFocus, isTrue);
