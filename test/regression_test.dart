@@ -132,9 +132,9 @@ void main() {
       await tester.enterText(
           find.widgetWithText(TextFormField, 'Nama liquid'), 'Mangga');
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Resistance (Ω)'), '0.8');
+          find.widgetWithText(TextFormField, 'Resistance'), '0.8');
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Wattage (W)'), '20');
+          find.widgetWithText(TextFormField, 'Wattage'), '20');
       await tester.tap(find.text('Simpan setingan'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 1300));
@@ -265,7 +265,7 @@ void main() {
       // Layar pendek: field resistance berada di luar layar. Dulu ListView
       // tidak membangunnya, sehingga validate() melewatinya dan Simpan
       // melempar FormatException; kini semua field selalu dibangun.
-      final field = find.widgetWithText(TextFormField, 'Resistance (Ω)',
+      final field = find.widgetWithText(TextFormField, 'Resistance',
           skipOffstage: false);
       expect(tester.getRect(field).top, greaterThan(700 - 80));
 
@@ -279,6 +279,49 @@ void main() {
       final editable = tester.widget<EditableText>(
           find.descendant(of: field, matching: find.byType(EditableText)));
       expect(editable.focusNode.hasFocus, isTrue);
+    });
+  });
+
+  group('best setup', () {
+    testWidgets('typing a known liquid shows card; button fills fields',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final oldOnError = FlutterError.onError;
+      FlutterError.onError = (d) {
+        if (d.exception.toString().contains('overflowed')) return;
+        oldOnError?.call(d);
+      };
+      addTearDown(() => FlutterError.onError = oldOnError);
+
+      final box = await Hive.openBox<PodConfig>('podBox', bytes: Uint8List(0));
+      final seed = PodConfig(
+            id: 'x', userId: 'user-1', deviceName: 'Oxva Nexlim',
+            resistance: 0.6, liquidName: 'Mangga', optimalWattage: 22,
+            airflowLevel: 'Terbuka Penuh', flavorRating: 4.5,
+            dateStarted: DateTime(2026, 11, 12), notes: 'segar',
+          );
+      final pods = PodProvider(
+          box: box, client: offline, autoSync: false,
+          currentUserId: () => 'user-1');
+      addTearDown(pods.dispose);
+      await pods.addConfig(seed);
+
+      await tester.pumpWidget(ChangeNotifierProvider<PodProvider>.value(
+        value: pods,
+        child: MaterialApp(theme: AppTheme.light, home: const AddConfigScreen()),
+      ));
+      expect(find.text('Pakai setelan ini'), findsNothing);
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Nama liquid'), 'mangga ');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Setup terbaik: 0.6'), findsOneWidget);
+
+      await tester.tap(find.text('Pakai setelan ini'));
+      await tester.pump();
+      expect(find.widgetWithText(TextFormField, '0.6'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '22'), findsOneWidget);
     });
   });
 }

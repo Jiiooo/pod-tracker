@@ -218,7 +218,7 @@ class ResistanceWattageRow extends StatelessWidget {
             focusNode: resistanceFocus,
             controller: resistanceController,
             style: numStyle,
-            decoration: const InputDecoration(labelText: 'Resistance (Ω)'),
+            decoration: const InputDecoration(labelText: 'Resistance', suffixText: 'Ω'),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (v) => v!.isEmpty ? 'Wajib' : null,
           ),
@@ -230,7 +230,7 @@ class ResistanceWattageRow extends StatelessWidget {
             focusNode: wattageFocus,
             controller: wattageController,
             style: numStyle,
-            decoration: const InputDecoration(labelText: 'Wattage (W)'),
+            decoration: const InputDecoration(labelText: 'Wattage', suffixText: 'W'),
             keyboardType: TextInputType.number,
             validator: (v) => v!.isEmpty ? 'Wajib' : null,
           ),
@@ -261,6 +261,8 @@ class AirflowAndRatingSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<String>(
+          // Key mengikuti nilai agar "Pakai setelan ini" ikut memperbarui dropdown.
+          key: ValueKey(airflow),
           initialValue: airflow,
           borderRadius: Rd.fieldR,
           decoration: const InputDecoration(

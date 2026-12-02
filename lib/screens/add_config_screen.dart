@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +44,11 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
   late TextEditingController _priceController;
   late TextEditingController _podPriceController;
   late TextEditingController _customDeviceController;
+  late TextEditingController _notesController;
+
+  // Nama liquid yang sudah di-debounce untuk hint riwayat/setup terbaik.
+  Timer? _nameDebounce;
+  String _debouncedName = '';
 
   String _airflow = 'Setengah';
   double _rating = 3.0;
@@ -88,6 +95,10 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
       text: (source?.podPrice ?? 0) > 0 ? source!.podPrice.toInt().toString() : '',
     );
     _customDeviceController = TextEditingController();
+    _debouncedName = _liquidController.text;
+    // "Pakai lagi" tidak menyalin catatan: sesi baru = kesan baru.
+    _notesController =
+        TextEditingController(text: isEdit ? (source?.notes ?? '') : '');
 
     if (source != null) {
       _airflow = source.airflowLevel;
@@ -210,6 +221,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
             : double.parse(_podPriceController.text),
         imagePath: _currentImagePath, // <--- MASUKKAN PATH/LINK TERBARU
         flavorTags: _selectedTags,
+        notes: _notesController.text.trim(),
       );
 
       if (widget.configToEdit != null) {
@@ -243,17 +255,78 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
         onChanged: (_) => setState(() {}),
       );
 
+  void _applyBest(BestSetup best) {
+    setState(() {
+      _resistanceController.text = best.resistance.toString();
+      _wattageController.text = best.wattage.toString();
+      if (const ['Tertutup Rapat', 'Setengah', 'Terbuka Penuh']
+          .contains(best.airflow)) {
+        _airflow = best.airflow;
+      }
+      if (best.deviceName != 'Lainnya' &&
+          _deviceOptions.contains(best.deviceName)) {
+        _selectedDevice = best.deviceName;
+        _customDeviceController.clear();
+      }
+    });
+  }
+
   Widget _buildHistoryHint() {
-    final history = context.read<PodProvider>().historyFor(
-      _liquidController.text,
-      excludeId: widget.configToEdit?.id,
-    );
+    final provider = context.read<PodProvider>();
+    final excludeId = widget.configToEdit?.id;
+    final history = provider.historyFor(_debouncedName, excludeId: excludeId);
     if (history == null) return const SizedBox.shrink();
+    final best = provider.bestSetupFor(_debouncedName, excludeId: excludeId);
+    final t = context.tokens;
+    final d = best?.date;
     return Padding(
       padding: const EdgeInsets.only(top: 6, left: 4),
-      child: Text(
-        'Riwayat: ${history.count}x dicatat • rating terakhir ${history.lastRating}',
-        style: context.text.bodySmall?.copyWith(color: context.scheme.primary),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Riwayat: ${history.count}x dicatat • rating terakhir ${history.lastRating}',
+            style: context.text.bodySmall?.copyWith(color: context.scheme.primary),
+          ),
+          if (best != null && d != null && widget.configToEdit == null) ...[
+            const SizedBox(height: Sp.s),
+            Container(
+              padding: const EdgeInsets.all(Sp.m),
+              decoration: BoxDecoration(
+                color: t.accentSoft,
+                borderRadius: Rd.fieldR,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Setup terbaik: ${best.resistance} Ω • ${best.wattage} W • '
+                    '${best.airflow} • ★${best.rating} '
+                    '(${best.deviceName}, ${d.day}/${d.month}/${d.year})',
+                    style: context.text.bodySmall
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  if (best.notes.trim().isNotEmpty) ...[
+                    const SizedBox(height: Sp.xs),
+                    Text(best.notes.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall?.copyWith(
+                            color: t.textSecondary,
+                            fontStyle: FontStyle.italic)),
+                  ],
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => _applyBest(best),
+                      child: const Text('Pakai setelan ini'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -266,6 +339,8 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     _priceController.dispose();
     _podPriceController.dispose();
     _customDeviceController.dispose();
+    _notesController.dispose();
+    _nameDebounce?.cancel();
     _customDeviceFocus.dispose();
     _liquidFocus.dispose();
     _resistanceFocus.dispose();
@@ -332,7 +407,13 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                       ),
                       validator: (value) =>
                           value!.isEmpty ? 'Wajib diisi' : null,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (v) {
+                        _nameDebounce?.cancel();
+                        _nameDebounce =
+                            Timer(const Duration(milliseconds: 250), () {
+                          if (mounted) setState(() => _debouncedName = v);
+                        });
+                      },
                     ),
                     _buildHistoryHint(),
                     const SizedBox(height: Sp.l),
@@ -348,16 +429,24 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                       }),
                     ),
                     const SizedBox(height: Sp.l),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _priceField(_priceController, 'Harga liquid (Rp)')),
-                        const SizedBox(width: Sp.m),
-                        Expanded(
-                            child: _priceField(
-                                _podPriceController, 'Harga cartridge/coil (Rp)')),
-                      ],
+                    TextFormField(
+                      controller: _notesController,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan rasa (opsional)',
+                        alignLabelWithHint: true,
+                      ),
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      minLines: 2,
+                      maxLines: 4,
+                      maxLength: 500,
                     ),
+                    const SizedBox(height: Sp.l),
+                    // Stacked full width: side by side the labels were
+                    // truncated on 360 dp phones.
+                    _priceField(_priceController, 'Harga liquid'),
+                    const SizedBox(height: Sp.m),
+                    _priceField(_podPriceController, 'Harga cartridge/coil'),
                     Padding(
                       padding: const EdgeInsets.only(top: 6, left: 4),
                       child: Text(

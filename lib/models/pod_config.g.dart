@@ -33,13 +33,14 @@ class PodConfigAdapter extends TypeAdapter<PodConfig> {
       syncStatus: fields[14] == null ? 'synced' : fields[14] as String,
       isDeleted: fields[15] == null ? false : fields[15] as bool,
       podPrice: fields[16] == null ? 0.0 : fields[16] as double,
+      notes: fields[17] == null ? '' : fields[17] as String,
     );
   }
 
   @override
   void write(BinaryWriter writer, PodConfig obj) {
     writer
-      ..writeByte(16)
+      ..writeByte(17)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -71,7 +72,9 @@ class PodConfigAdapter extends TypeAdapter<PodConfig> {
       ..writeByte(15)
       ..write(obj.isDeleted)
       ..writeByte(16)
-      ..write(obj.podPrice);
+      ..write(obj.podPrice)
+      ..writeByte(17)
+      ..write(obj.notes);
   }
 
   @override
