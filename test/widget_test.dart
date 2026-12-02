@@ -9,7 +9,7 @@ void main() {
         'resistance': 1, 'liquid_name': 'Mango', 'optimal_wattage': 15,
         'airflow_level': 'Medium', 'flavor_rating': 4.5,
         'date_started': '2024-05-01T10:00:00.000',
-        'is_still_active': false, 'price': 120000,
+        'is_still_active': false, 'price': 120000, 'pod_price': 30000,
         'image_path': 'http://x/y.jpg', 'flavor_tags': ['Sweet', 'Fruity'],
       });
       expect(c.id, 'a1');
@@ -21,6 +21,8 @@ void main() {
       expect(c.dateStarted, DateTime.parse('2024-05-01T10:00:00.000'));
       expect(c.isStillActive, false);
       expect(c.price, 120000.0);
+      expect(c.podPrice, 30000.0);
+      expect(c.totalPrice, 150000.0);
       expect(c.imagePath, 'http://x/y.jpg');
       expect(c.flavorTags, ['Sweet', 'Fruity']);
       expect(c.syncStatus, 'synced');
@@ -36,6 +38,7 @@ void main() {
       expect(c.optimalWattage, 0);
       expect(c.flavorRating, 0);
       expect(c.price, 0);
+      expect(c.podPrice, 0);
       expect(c.isStillActive, true);
       expect(c.imagePath, isNull);
       expect(c.flavorTags, isEmpty);
