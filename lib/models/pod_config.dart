@@ -47,12 +47,16 @@ class PodConfig extends HiveObject {
   String userId;
 
   /// 'synced' | 'pending'
-  @HiveField(14)
+  @HiveField(14, defaultValue: 'synced')
   String syncStatus;
 
   /// Tombstone: true = dihapus secara lokal, menunggu dihapus di cloud.
-  @HiveField(15)
+  @HiveField(15, defaultValue: false)
   bool isDeleted;
+
+  /// Harga cartridge/coil untuk setup ini. [price] = harga liquid.
+  @HiveField(16, defaultValue: 0.0)
+  double podPrice;
 
   PodConfig({
     required this.id,
@@ -70,7 +74,11 @@ class PodConfig extends HiveObject {
     this.flavorTags = const [],
     this.syncStatus = 'synced',
     this.isDeleted = false,
+    this.podPrice = 0.0,
   });
+
+  /// Total = liquid + pod.
+  double get totalPrice => price + podPrice;
 }
 
 /// Parser baris Supabase -> PodConfig (null-safe, tidak melempar untuk field kosong).
@@ -88,6 +96,7 @@ PodConfig podConfigFromRow(Map<String, dynamic> row) {
         DateTime.tryParse((row['date_started'] ?? '').toString()) ?? DateTime.now(),
     isStillActive: (row['is_still_active'] as bool?) ?? true,
     price: (row['price'] as num?)?.toDouble() ?? 0,
+    podPrice: (row['pod_price'] as num?)?.toDouble() ?? 0,
     imagePath: row['image_path'] as String?,
     flavorTags:
         (row['flavor_tags'] as List?)?.map((e) => e.toString()).toList() ?? [],
@@ -108,6 +117,7 @@ Map<String, dynamic> podConfigToRow(PodConfig c) => {
       'date_started': c.dateStarted.toIso8601String(),
       'is_still_active': c.isStillActive,
       'price': c.price,
+      'pod_price': c.podPrice,
       'image_path': c.imagePath,
       'flavor_tags': c.flavorTags,
     };

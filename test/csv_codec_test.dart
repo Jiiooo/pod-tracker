@@ -20,6 +20,7 @@ PodConfig _cfg({
       dateStarted: DateTime(2026, 3, 1, 10, 30),
       isStillActive: active,
       price: 85000,
+      podPrice: 45000,
       flavorTags: tags,
     );
 
@@ -70,6 +71,8 @@ void main() {
       expect(a.optimalWattage, 15);
       expect(a.flavorRating, 4.5);
       expect(a.price, 85000);
+      expect(a.podPrice, 45000);
+      expect(a.totalPrice, 130000);
       expect(a.dateStarted, DateTime(2026, 3, 1, 10, 30));
       expect(a.id, 'new0');
       expect(res.configs[1].id, 'new1');
@@ -106,6 +109,7 @@ void main() {
       expect(c.airflowLevel, 'Setengah');
       expect(c.isStillActive, isTrue);
       expect(c.flavorTags, isEmpty);
+      expect(c.podPrice, 0);
     });
 
     test('header tidak lengkap dan file kosong', () {
