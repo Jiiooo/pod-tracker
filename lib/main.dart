@@ -101,7 +101,7 @@ class AuthWrapper extends StatelessWidget {
               }
 
               // 2. CEGAT! Jika nama kosong, paksa arahkan ke halaman form profil
-              if (profile.profileKnown && profile.nickname.isEmpty) {
+              if (profile.mustCompleteProfile) {
                 return const MandatoryProfileScreen();
               }
 
