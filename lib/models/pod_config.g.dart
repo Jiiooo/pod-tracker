@@ -30,9 +30,9 @@ class PodConfigAdapter extends TypeAdapter<PodConfig> {
       price: fields[10] as double,
       imagePath: fields[11] as String?,
       flavorTags: (fields[12] as List).cast<String>(),
-      syncStatus: fields[14] as String,
-      isDeleted: fields[15] as bool,
-      podPrice: fields[16] as double,
+      syncStatus: fields[14] == null ? 'synced' : fields[14] as String,
+      isDeleted: fields[15] == null ? false : fields[15] as bool,
+      podPrice: fields[16] == null ? 0.0 : fields[16] as double,
     );
   }
 

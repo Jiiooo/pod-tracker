@@ -47,15 +47,15 @@ class PodConfig extends HiveObject {
   String userId;
 
   /// 'synced' | 'pending'
-  @HiveField(14)
+  @HiveField(14, defaultValue: 'synced')
   String syncStatus;
 
   /// Tombstone: true = dihapus secara lokal, menunggu dihapus di cloud.
-  @HiveField(15)
+  @HiveField(15, defaultValue: false)
   bool isDeleted;
 
   /// Harga cartridge/coil untuk setup ini. [price] = harga liquid.
-  @HiveField(16)
+  @HiveField(16, defaultValue: 0.0)
   double podPrice;
 
   PodConfig({
