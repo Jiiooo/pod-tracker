@@ -42,6 +42,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
   late TextEditingController _priceController;
   late TextEditingController _podPriceController;
   late TextEditingController _customDeviceController;
+  late TextEditingController _notesController;
 
   String _airflow = 'Setengah';
   double _rating = 3.0;
@@ -88,6 +89,9 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
       text: (source?.podPrice ?? 0) > 0 ? source!.podPrice.toInt().toString() : '',
     );
     _customDeviceController = TextEditingController();
+    // "Pakai lagi" tidak menyalin catatan: sesi baru = kesan baru.
+    _notesController =
+        TextEditingController(text: isEdit ? (source?.notes ?? '') : '');
 
     if (source != null) {
       _airflow = source.airflowLevel;
@@ -210,6 +214,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
             : double.parse(_podPriceController.text),
         imagePath: _currentImagePath, // <--- MASUKKAN PATH/LINK TERBARU
         flavorTags: _selectedTags,
+        notes: _notesController.text.trim(),
       );
 
       if (widget.configToEdit != null) {
@@ -266,6 +271,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     _priceController.dispose();
     _podPriceController.dispose();
     _customDeviceController.dispose();
+    _notesController.dispose();
     _customDeviceFocus.dispose();
     _liquidFocus.dispose();
     _resistanceFocus.dispose();
@@ -346,6 +352,19 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                           _selectedTags.remove(tag);
                         }
                       }),
+                    ),
+                    const SizedBox(height: Sp.l),
+                    TextFormField(
+                      controller: _notesController,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan rasa (opsional)',
+                        alignLabelWithHint: true,
+                      ),
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      minLines: 2,
+                      maxLines: 4,
+                      maxLength: 500,
                     ),
                     const SizedBox(height: Sp.l),
                     Row(

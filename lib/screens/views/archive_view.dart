@@ -96,7 +96,14 @@ class _ArchiveTile extends StatelessWidget {
                   style: context.text.bodySmall?.copyWith(
                       fontSize: 13, fontFeatures: AppTokens.tabular)),
               const SizedBox(height: Sp.xs),
-              RatingStars(config.flavorRating, size: 14),
+              Row(children: [
+                RatingStars(config.flavorRating, size: 14),
+                if (config.notes.trim().isNotEmpty) ...[
+                  const SizedBox(width: Sp.s),
+                  Icon(Icons.sticky_note_2_outlined,
+                      size: 14, color: t.textSecondary),
+                ],
+              ]),
             ],
           ),
         ),

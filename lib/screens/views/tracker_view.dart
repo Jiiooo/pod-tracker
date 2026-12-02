@@ -341,6 +341,31 @@ class PodCard extends StatelessWidget {
                           ),
                       ]),
                     ],
+                    if (config.notes.trim().isNotEmpty) ...[
+                      const SizedBox(height: Sp.s),
+                      Padding(
+                        padding: const EdgeInsets.only(right: Sp.l),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Icon(Icons.sticky_note_2_outlined,
+                                  size: 14, color: t.textSecondary),
+                            ),
+                            const SizedBox(width: Sp.xs),
+                            Expanded(
+                              child: Text(config.notes.trim().split('\n').first,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.text.bodySmall?.copyWith(
+                                      color: t.textSecondary,
+                                      fontStyle: FontStyle.italic)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: Sp.m),
                     Padding(
                       padding: const EdgeInsets.only(right: Sp.l),

@@ -250,7 +250,7 @@ class PodProvider with ChangeNotifier {
       a.liquidName == b.liquidName && a.optimalWattage == b.optimalWattage &&
       a.airflowLevel == b.airflowLevel && a.flavorRating == b.flavorRating &&
       a.dateStarted == b.dateStarted && a.isStillActive == b.isStillActive &&
-      a.price == b.price && a.podPrice == b.podPrice && a.imagePath == b.imagePath &&
+      a.price == b.price && a.podPrice == b.podPrice && a.notes == b.notes && a.imagePath == b.imagePath &&
       a.flavorTags.join('\u0000') == b.flavorTags.join('\u0000');
 
   PodConfig _copyPending(PodConfig c, {bool deleted = false}) => PodConfig(
@@ -259,7 +259,7 @@ class PodProvider with ChangeNotifier {
         optimalWattage: c.optimalWattage, airflowLevel: c.airflowLevel,
         flavorRating: c.flavorRating, dateStarted: c.dateStarted,
         isStillActive: c.isStillActive, price: c.price,
-        podPrice: c.podPrice,
+        podPrice: c.podPrice, notes: c.notes,
         imagePath: c.imagePath, flavorTags: List<String>.from(c.flavorTags),
         syncStatus: 'pending', isDeleted: deleted,
       );
@@ -370,7 +370,8 @@ class PodProvider with ChangeNotifier {
       if (!c.isStillActive || !tagOk(c)) return false;
       return q.isEmpty ||
           c.deviceName.toLowerCase().contains(q) ||
-          c.liquidName.toLowerCase().contains(q);
+          c.liquidName.toLowerCase().contains(q) ||
+          c.notes.toLowerCase().contains(q);
     }).toList();
     if (_sortBy == 'date') {
       active.sort((a, b) => b.dateStarted.compareTo(a.dateStarted));

@@ -117,5 +117,24 @@ void main() {
       expect(_import('Foo,Bar\n1,2\n').skipped.single.reason, contains('Header'));
       expect(_import('').skipped.single.reason, contains('kosong'));
     });
+
+    test('catatan dengan koma, kutip, dan baris baru round-trip', () {
+      final src = PodConfig(
+        id: 'x', userId: 'u', deviceName: 'Oxva', resistance: 0.8,
+        liquidName: 'Mango', optimalWattage: 20, airflowLevel: 'Setengah',
+        dateStarted: DateTime(2026, 1, 1),
+        notes: 'manis, agak "dingin"\nbaris dua',
+      );
+      final csv = podsToCsv([src]);
+      expect(csv.split('\r\n').first.endsWith(',Catatan'), isTrue);
+      final res = _import(csv);
+      expect(res.skipped, isEmpty);
+      expect(res.configs.single.notes, 'manis, agak "dingin"\nbaris dua');
+    });
+
+    test('CSV tanpa kolom Catatan -> notes kosong', () {
+      final res = _import('Device,Liquid,Resistance(Ohm),Watt\nOxva,Grape,1.0,12\n');
+      expect(res.configs.single.notes, '');
+    });
   });
 }

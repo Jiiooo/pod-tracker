@@ -85,6 +85,28 @@ void main() {
     expect(c.syncStatus, 'synced');
     expect(c.isDeleted, isFalse);
     expect(c.podPrice, 0.0);
+    expect(c.notes, '');
     expect(c.totalPrice, 90000);
+  });
+
+  test('notes round-trips through the current adapter', () async {
+    Hive.registerAdapter(PodConfigAdapter(), override: true);
+    final box = await Hive.openBox<PodConfig>('podBox');
+    await box.put(
+        'n',
+        PodConfig(
+          id: 'n', userId: 'u', deviceName: 'Oxva', resistance: 0.8,
+          liquidName: 'Mango', optimalWattage: 20, airflowLevel: 'Setengah',
+          dateStarted: DateTime(2026, 1, 1), notes: 'manis',
+        ));
+    await Hive.close();
+    final reopened = await Hive.openBox<PodConfig>('podBox');
+    expect(reopened.get('n')!.notes, 'manis');
+  });
+
+  test('row without notes parses to empty string', () {
+    final c = podConfigFromRow({'id': 'a', 'notes': null});
+    expect(c.notes, '');
+    expect(podConfigFromRow({'id': 'a', 'notes': 'enak'}).notes, 'enak');
   });
 }
