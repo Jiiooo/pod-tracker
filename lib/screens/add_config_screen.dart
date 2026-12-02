@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/pod_config.dart';
 import '../providers/pod_provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_widgets.dart';
@@ -154,9 +153,10 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
           ? _customDeviceController.text
           : _selectedDevice;
 
-      final currentUser = Supabase.instance.client.auth.currentUser;
+      final provider = Provider.of<PodProvider>(context, listen: false);
+      final myUserId = provider.currentUserId;
 
-      if (currentUser == null) {
+      if (myUserId == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Sesi terputus! Silakan kembali dan Login ulang.'),
@@ -164,8 +164,6 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
         );
         return;
       }
-
-      final myUserId = currentUser.id;
 
       final newData = PodConfig(
         id: widget.configToEdit?.id ?? DateTime.now().toString(),
@@ -182,7 +180,6 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
         flavorTags: _selectedTags,
       );
 
-      final provider = Provider.of<PodProvider>(context, listen: false);
       if (widget.configToEdit != null) {
         provider.updateConfig(newData); // Memanggil updateConfig dengan data baru
       } else {

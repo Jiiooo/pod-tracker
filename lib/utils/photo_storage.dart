@@ -48,8 +48,15 @@ class _CachedUrl {
 
 /// Resolver signed URL dengan cache memori dan dedupe request.
 class SignedUrlResolver {
-  SignedUrlResolver._();
+  SignedUrlResolver._() : _fetcher = null;
   static final SignedUrlResolver instance = SignedUrlResolver._();
+
+  /// Instance terpisah dengan fungsi fetch sendiri (untuk pengujian).
+  @visibleForTesting
+  SignedUrlResolver.withFetcher(Future<String> Function(String path) fetcher)
+      : _fetcher = fetcher;
+
+  final Future<String> Function(String path)? _fetcher;
 
   final Map<String, _CachedUrl> _cache = {};
   final Map<String, Future<String>> _inflight = {};
@@ -68,9 +75,10 @@ class SignedUrlResolver {
   }
 
   Future<String> _fetch(String path) async {
-    final url = await Supabase.instance.client.storage
-        .from(photoBucket)
-        .createSignedUrl(path, _signedUrlTtlSeconds);
+    final url = await (_fetcher?.call(path) ??
+        Supabase.instance.client.storage
+            .from(photoBucket)
+            .createSignedUrl(path, _signedUrlTtlSeconds));
     _cache[path] = _CachedUrl(
         url, DateTime.now().add(const Duration(seconds: _signedUrlTtlSeconds)));
     return url;
@@ -100,6 +108,13 @@ class StoragePhoto extends StatefulWidget {
     this.errorWidget,
   });
 
+  /// Pencarian disk cache dan resolver; bisa diganti di pengujian.
+  @visibleForTesting
+  static Future<FileInfo?> Function(String path) cacheLookup =
+      (path) => DefaultCacheManager().getFileFromCache(path);
+  @visibleForTesting
+  static SignedUrlResolver resolver = SignedUrlResolver.instance;
+
   @override
   State<StoragePhoto> createState() => _StoragePhotoState();
 }
@@ -127,9 +142,9 @@ class _StoragePhotoState extends State<StoragePhoto> {
   /// Disk cache first (keyed by storage path, works offline), else a fresh
   /// signed URL. A cache hit is returned as `file:<path>`.
   static Future<String> _source(String path) async {
-    final cached = await DefaultCacheManager().getFileFromCache(path);
+    final cached = await StoragePhoto.cacheLookup(path);
     if (cached != null) return 'file:${cached.file.path}';
-    return SignedUrlResolver.instance.resolve(path);
+    return StoragePhoto.resolver.resolve(path);
   }
 
   Widget get _error =>
