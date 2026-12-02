@@ -132,9 +132,9 @@ void main() {
       await tester.enterText(
           find.widgetWithText(TextFormField, 'Nama liquid'), 'Mangga');
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Resistance (Ω)'), '0.8');
+          find.widgetWithText(TextFormField, 'Resistance'), '0.8');
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Wattage (W)'), '20');
+          find.widgetWithText(TextFormField, 'Wattage'), '20');
       await tester.tap(find.text('Simpan setingan'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 1300));
@@ -265,7 +265,7 @@ void main() {
       // Layar pendek: field resistance berada di luar layar. Dulu ListView
       // tidak membangunnya, sehingga validate() melewatinya dan Simpan
       // melempar FormatException; kini semua field selalu dibangun.
-      final field = find.widgetWithText(TextFormField, 'Resistance (Ω)',
+      final field = find.widgetWithText(TextFormField, 'Resistance',
           skipOffstage: false);
       expect(tester.getRect(field).top, greaterThan(700 - 80));
 
