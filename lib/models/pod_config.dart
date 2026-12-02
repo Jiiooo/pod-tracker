@@ -58,6 +58,10 @@ class PodConfig extends HiveObject {
   @HiveField(16, defaultValue: 0.0)
   double podPrice;
 
+  /// Catatan rasa/kesan pribadi untuk setup ini (opsional).
+  @HiveField(17, defaultValue: '')
+  String notes;
+
   PodConfig({
     required this.id,
     required this.userId,
@@ -75,6 +79,7 @@ class PodConfig extends HiveObject {
     this.syncStatus = 'synced',
     this.isDeleted = false,
     this.podPrice = 0.0,
+    this.notes = '',
   });
 
   /// Total = liquid + pod.
@@ -97,6 +102,7 @@ PodConfig podConfigFromRow(Map<String, dynamic> row) {
     isStillActive: (row['is_still_active'] as bool?) ?? true,
     price: (row['price'] as num?)?.toDouble() ?? 0,
     podPrice: (row['pod_price'] as num?)?.toDouble() ?? 0,
+    notes: (row['notes'] as String?) ?? '',
     imagePath: row['image_path'] as String?,
     flavorTags:
         (row['flavor_tags'] as List?)?.map((e) => e.toString()).toList() ?? [],
@@ -118,6 +124,7 @@ Map<String, dynamic> podConfigToRow(PodConfig c) => {
       'is_still_active': c.isStillActive,
       'price': c.price,
       'pod_price': c.podPrice,
+      'notes': c.notes,
       'image_path': c.imagePath,
       'flavor_tags': c.flavorTags,
     };

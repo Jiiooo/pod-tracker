@@ -14,6 +14,7 @@ const csvHeader = [
   'Tanggal',
   'Tags',
   'Aktif',
+  'Catatan',
 ];
 
 const csvTagSeparator = '|';
@@ -109,6 +110,7 @@ String podsToCsv(Iterable<PodConfig> configs) {
       c.dateStarted.toIso8601String(),
       c.flavorTags.join(csvTagSeparator),
       c.isStillActive ? 'true' : 'false',
+      c.notes,
     ]);
   }
   return encodeCsv(rows);
@@ -161,6 +163,7 @@ CsvImportResult parsePodCsv(
   final iDate = col(['tanggal', 'date']);
   final iTags = col(['tags']);
   final iActive = col(['aktif', 'active']);
+  final iNotes = col(['catatan', 'notes']);
 
   final missing = <String>[
     if (iDevice < 0) 'Device',
@@ -279,6 +282,7 @@ CsvImportResult parsePodCsv(
       isStillActive: active,
       price: price,
       podPrice: podPrice,
+      notes: cellAt(r, iNotes),
       flavorTags: tags,
       syncStatus: 'pending',
     ));

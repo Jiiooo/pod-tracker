@@ -10,6 +10,61 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+/// Setup terbaik untuk sebuah liquid (rating rasa tertinggi).
+class BestSetup {
+  final double resistance;
+  final int wattage;
+  final String airflow;
+  final String deviceName;
+  final double rating;
+  final DateTime date;
+  final String notes;
+  const BestSetup({
+    required this.resistance,
+    required this.wattage,
+    required this.airflow,
+    required this.deviceName,
+    required this.rating,
+    required this.date,
+    required this.notes,
+  });
+}
+
+/// Pilih setup terbaik dari [configs]: liquid sama (tanpa beda huruf/spasi),
+/// bukan terhapus, milik [userId], bukan [excludeId]. Rating tertinggi menang;
+/// seri -> dateStarted terbaru. Null bila tidak ada.
+BestSetup? pickBestSetup(
+  Iterable<PodConfig> configs,
+  String liquidName, {
+  String? userId,
+  String? excludeId,
+}) {
+  final q = liquidName.trim().toLowerCase();
+  if (q.isEmpty) return null;
+  PodConfig? best;
+  for (final c in configs) {
+    if (c.isDeleted || c.id == excludeId) continue;
+    if (userId != null && c.userId != userId) continue;
+    if (c.liquidName.trim().toLowerCase() != q) continue;
+    if (best == null ||
+        c.flavorRating > best.flavorRating ||
+        (c.flavorRating == best.flavorRating &&
+            c.dateStarted.isAfter(best.dateStarted))) {
+      best = c;
+    }
+  }
+  if (best == null) return null;
+  return BestSetup(
+    resistance: best.resistance,
+    wattage: best.optimalWattage,
+    airflow: best.airflowLevel,
+    deviceName: best.deviceName,
+    rating: best.flavorRating,
+    date: best.dateStarted,
+    notes: best.notes,
+  );
+}
+
 class PodProvider with ChangeNotifier {
   final Box<PodConfig> _box;
   final SupabaseClient _supabase;
@@ -250,7 +305,7 @@ class PodProvider with ChangeNotifier {
       a.liquidName == b.liquidName && a.optimalWattage == b.optimalWattage &&
       a.airflowLevel == b.airflowLevel && a.flavorRating == b.flavorRating &&
       a.dateStarted == b.dateStarted && a.isStillActive == b.isStillActive &&
-      a.price == b.price && a.podPrice == b.podPrice && a.imagePath == b.imagePath &&
+      a.price == b.price && a.podPrice == b.podPrice && a.notes == b.notes && a.imagePath == b.imagePath &&
       a.flavorTags.join('\u0000') == b.flavorTags.join('\u0000');
 
   PodConfig _copyPending(PodConfig c, {bool deleted = false}) => PodConfig(
@@ -259,7 +314,7 @@ class PodProvider with ChangeNotifier {
         optimalWattage: c.optimalWattage, airflowLevel: c.airflowLevel,
         flavorRating: c.flavorRating, dateStarted: c.dateStarted,
         isStillActive: c.isStillActive, price: c.price,
-        podPrice: c.podPrice,
+        podPrice: c.podPrice, notes: c.notes,
         imagePath: c.imagePath, flavorTags: List<String>.from(c.flavorTags),
         syncStatus: 'pending', isDeleted: deleted,
       );
@@ -370,7 +425,8 @@ class PodProvider with ChangeNotifier {
       if (!c.isStillActive || !tagOk(c)) return false;
       return q.isEmpty ||
           c.deviceName.toLowerCase().contains(q) ||
-          c.liquidName.toLowerCase().contains(q);
+          c.liquidName.toLowerCase().contains(q) ||
+          c.notes.toLowerCase().contains(q);
     }).toList();
     if (_sortBy == 'date') {
       active.sort((a, b) => b.dateStarted.compareTo(a.dateStarted));
@@ -414,6 +470,10 @@ class PodProvider with ChangeNotifier {
     final last = matches.reduce((a, b) => a.dateStarted.isAfter(b.dateStarted) ? a : b);
     return (count: matches.length, lastRating: last.flavorRating);
   }
+
+  BestSetup? bestSetupFor(String liquidName, {String? excludeId}) =>
+      pickBestSetup(_configs, liquidName,
+          userId: _currentUserId, excludeId: excludeId);
 
   Future<void> exportToCSV() async {
     try {
