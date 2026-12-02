@@ -442,16 +442,11 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                       maxLength: 500,
                     ),
                     const SizedBox(height: Sp.l),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _priceField(_priceController, 'Harga liquid (Rp)')),
-                        const SizedBox(width: Sp.m),
-                        Expanded(
-                            child: _priceField(
-                                _podPriceController, 'Harga cartridge/coil (Rp)')),
-                      ],
-                    ),
+                    // Stacked full width: side by side the labels were
+                    // truncated on 360 dp phones.
+                    _priceField(_priceController, 'Harga liquid'),
+                    const SizedBox(height: Sp.m),
+                    _priceField(_podPriceController, 'Harga cartridge/coil'),
                     Padding(
                       padding: const EdgeInsets.only(top: 6, left: 4),
                       child: Text(
