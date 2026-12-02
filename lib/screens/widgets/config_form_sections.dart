@@ -261,6 +261,8 @@ class AirflowAndRatingSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<String>(
+          // Key mengikuti nilai agar "Pakai setelan ini" ikut memperbarui dropdown.
+          key: ValueKey(airflow),
           initialValue: airflow,
           borderRadius: Rd.fieldR,
           decoration: const InputDecoration(
