@@ -347,10 +347,21 @@ class PodCard extends StatelessWidget {
                       child: Row(children: [
                         RatingStars(config.flavorRating),
                         const Spacer(),
-                        if (config.price > 0)
-                          Text(formatRupiah(config.price),
-                              style: context.text.titleSmall?.copyWith(
-                                  fontFeatures: AppTokens.tabular)),
+                        if (config.totalPrice > 0)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(formatRupiah(config.totalPrice),
+                                  style: context.text.titleSmall?.copyWith(
+                                      fontFeatures: AppTokens.tabular)),
+                              if (config.price > 0 && config.podPrice > 0)
+                                Text(
+                                    'Liquid ${formatRupiah(config.price)} + Pod ${formatRupiah(config.podPrice)}',
+                                    style: context.text.bodySmall?.copyWith(
+                                        color: context.tokens.textSecondary,
+                                        fontFeatures: AppTokens.tabular)),
+                            ],
+                          ),
                       ]),
                     ),
                   ],

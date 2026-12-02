@@ -28,7 +28,7 @@ class StatsView extends StatelessWidget {
       );
     }
 
-    final total = configs.fold<double>(0, (s, c) => s + c.price);
+    final total = configs.fold<double>(0, (s, c) => s + c.totalPrice);
     final active = configs.where((c) => c.isStillActive).length;
     final rated = configs.where((c) => c.flavorRating > 0).toList();
     final avgRating = rated.isEmpty
@@ -54,11 +54,11 @@ class StatsView extends StatelessWidget {
       final c = sorted[i];
       final key =
           "${_months[c.dateStarted.month]} '${c.dateStarted.year.toString().substring(2)}";
-      expenses[key] = (expenses[key] ?? 0) + c.price;
+      expenses[key] = (expenses[key] ?? 0) + c.totalPrice;
       for (final tag in c.flavorTags) {
         if (tagCounts.containsKey(tag)) tagCounts[tag] = tagCounts[tag]! + 1;
       }
-      spots.add(FlSpot(i.toDouble(), c.price / 1000));
+      spots.add(FlSpot(i.toDouble(), c.totalPrice / 1000));
     }
 
     return ListView(
@@ -108,7 +108,7 @@ class StatsView extends StatelessWidget {
         if (spots.length > 1) ...[
           _ChartCard(
             title: 'Tren harga',
-            subtitle: 'Harga beli dari waktu ke waktu (ribu rupiah)',
+            subtitle: 'Total harga (liquid + pod) dari waktu ke waktu (ribu rupiah)',
             height: 220,
             child: _TrendChart(spots: spots),
           ),

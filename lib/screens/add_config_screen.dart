@@ -40,6 +40,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
   late TextEditingController _resistanceController;
   late TextEditingController _wattageController;
   late TextEditingController _priceController;
+  late TextEditingController _podPriceController;
   late TextEditingController _customDeviceController;
 
   String _airflow = 'Setengah';
@@ -82,6 +83,9 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     );
     _priceController = TextEditingController(
       text: source?.price.toInt().toString() ?? '',
+    );
+    _podPriceController = TextEditingController(
+      text: (source?.podPrice ?? 0) > 0 ? source!.podPrice.toInt().toString() : '',
     );
     _customDeviceController = TextEditingController();
 
@@ -201,6 +205,9 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
         price: _priceController.text.isEmpty
             ? 0.0
             : double.parse(_priceController.text),
+        podPrice: _podPriceController.text.isEmpty
+            ? 0.0
+            : double.parse(_podPriceController.text),
         imagePath: _currentImagePath, // <--- MASUKKAN PATH/LINK TERBARU
         flavorTags: _selectedTags,
       );
@@ -221,6 +228,20 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
       if (mounted) Navigator.pop(context);
     }
   }
+
+  double get _totalPreview =>
+      (double.tryParse(_priceController.text) ?? 0) +
+      (double.tryParse(_podPriceController.text) ?? 0);
+
+  Widget _priceField(TextEditingController c, String label) => TextFormField(
+        controller: c,
+        style: context.text.bodyMedium
+            ?.copyWith(fontFeatures: AppTokens.tabular),
+        decoration: InputDecoration(labelText: label, prefixText: 'Rp '),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onChanged: (_) => setState(() {}),
+      );
 
   Widget _buildHistoryHint() {
     final history = context.read<PodProvider>().historyFor(
@@ -243,6 +264,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     _resistanceController.dispose();
     _wattageController.dispose();
     _priceController.dispose();
+    _podPriceController.dispose();
     _customDeviceController.dispose();
     _customDeviceFocus.dispose();
     _liquidFocus.dispose();
@@ -326,16 +348,24 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                       }),
                     ),
                     const SizedBox(height: Sp.l),
-                    TextFormField(
-                      controller: _priceController,
-                      style: context.text.bodyMedium?.copyWith(
-                        fontFeatures: AppTokens.tabular,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _priceField(_priceController, 'Harga liquid (Rp)')),
+                        const SizedBox(width: Sp.m),
+                        Expanded(
+                            child: _priceField(
+                                _podPriceController, 'Harga cartridge/coil (Rp)')),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 4),
+                      child: Text(
+                        'Total: ${formatRupiah(_totalPreview)}',
+                        style: context.text.bodySmall?.copyWith(
+                            color: context.tokens.textSecondary,
+                            fontFeatures: AppTokens.tabular),
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Harga (Rp)',
-                        prefixText: 'Rp ',
-                      ),
-                      keyboardType: TextInputType.number,
                     ),
                   ],
                 ),

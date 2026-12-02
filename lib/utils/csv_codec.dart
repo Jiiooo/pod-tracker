@@ -10,6 +10,7 @@ const csvHeader = [
   'Airflow',
   'Rating',
   'Harga',
+  'HargaPod',
   'Tanggal',
   'Tags',
   'Aktif',
@@ -104,6 +105,7 @@ String podsToCsv(Iterable<PodConfig> configs) {
       c.airflowLevel,
       c.flavorRating.toString(),
       c.price.toString(),
+      c.podPrice.toString(),
       c.dateStarted.toIso8601String(),
       c.flavorTags.join(csvTagSeparator),
       c.isStillActive ? 'true' : 'false',
@@ -155,6 +157,7 @@ CsvImportResult parsePodCsv(
   final iAir = col(['airflow']);
   final iRating = col(['rating']);
   final iPrice = col(['harga', 'price']);
+  final iPodPrice = col(['hargapod', 'podprice', 'pod_price']);
   final iDate = col(['tanggal', 'date']);
   final iTags = col(['tags']);
   final iActive = col(['aktif', 'active']);
@@ -211,6 +214,16 @@ CsvImportResult parsePodCsv(
       rating = v;
     }
 
+    var podPrice = 0.0;
+    final podText = cellAt(r, iPodPrice);
+    if (podText.isNotEmpty) {
+      final v = double.tryParse(podText);
+      if (v == null || v < 0) {
+        skipped.add(CsvSkip(rowNo, 'Harga pod tidak valid'));
+        continue;
+      }
+      podPrice = v;
+    }
     var price = 0.0;
     final priceText = cellAt(r, iPrice);
     if (priceText.isNotEmpty) {
@@ -265,6 +278,7 @@ CsvImportResult parsePodCsv(
       dateStarted: date,
       isStillActive: active,
       price: price,
+      podPrice: podPrice,
       flavorTags: tags,
       syncStatus: 'pending',
     ));
