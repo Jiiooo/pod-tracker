@@ -9,9 +9,9 @@ Aplikasi mobile Flutter untuk mencatat dan membandingkan setup pod: device, resi
 
 ## Screenshot
 
-| Tracker | Tambah setup | Statistik | Arsip |
+| Tracker | Tambah setup | Statistik | Panduan |
 |:---:|:---:|:---:|:---:|
-| ![Tracker](docs/screenshots/tracker.png) | ![Tambah setup](docs/screenshots/add-config.png) | ![Statistik](docs/screenshots/stats.png) | ![Arsip](docs/screenshots/archive.png) |
+| ![Tracker](docs/screenshots/tracker.png) | ![Tambah setup](docs/screenshots/add-config.png) | ![Statistik](docs/screenshots/stats.png) | ![Panduan](docs/screenshots/guide.png) |
 
 ## Fitur
 
