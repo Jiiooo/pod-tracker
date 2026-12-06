@@ -20,6 +20,12 @@ class StatsView extends StatelessWidget {
         context.select<PodProvider, List<PodConfig>>((p) => p.configs);
     final configs = all.where((c) => !c.isDeleted).toList();
 
+    final isLoading = context.select<PodProvider, bool>((p) => p.isLoading);
+
+    if (configs.isEmpty && isLoading) {
+      return const Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Memuat statistik'));
+    }
     if (configs.isEmpty) {
       return const EmptyState(
         icon: Icons.insights_rounded,
@@ -61,16 +67,25 @@ class StatsView extends StatelessWidget {
       spots.add(FlSpot(i.toDouble(), c.totalPrice / 1000));
     }
 
+    // Enam bulan terakhir: lebih dari itu label bertumpuk di 360 dp.
+    final months = expenses.keys.toList();
+    final recentMonths =
+        months.length > 6 ? months.sublist(months.length - 6) : months;
+    final tileHeight = 64 + MediaQuery.textScalerOf(context).scale(56);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.xxl),
       children: [
-        GridView.count(
-          crossAxisCount: 2,
+        GridView(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: Sp.m,
+            crossAxisSpacing: Sp.m,
+            mainAxisExtent: tileHeight,
+          ),
+          padding: EdgeInsets.zero,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: Sp.m,
-          crossAxisSpacing: Sp.m,
-          childAspectRatio: 1.45,
           children: [
             _StatTile(
                 label: 'Total pod',
@@ -110,6 +125,8 @@ class StatsView extends StatelessWidget {
             title: 'Tren harga',
             subtitle: 'Total harga (liquid + pod) dari waktu ke waktu (ribu rupiah)',
             height: 220,
+            summary: 'Grafik tren harga ${spots.length} setup, terbaru '
+                '${formatRupiah(sorted.last.totalPrice)}',
             child: _TrendChart(spots: spots),
           ),
           const SizedBox(height: Sp.l),
@@ -118,15 +135,23 @@ class StatsView extends StatelessWidget {
           title: 'Profil rasa',
           subtitle: 'Kecenderungan lidahmu',
           height: 250,
-          child: _TasteRadar(tagCounts: tagCounts),
+          summary: 'Profil rasa: '
+              '${tagCounts.entries.map((e) => '${e.key} ${e.value.toInt()}').join(', ')}',
+          child: tagCounts.values.every((v) => v == 0)
+              ? Center(
+                  child: Text('Pilih karakter rasa saat mencatat setup.',
+                      textAlign: TextAlign.center,
+                      style: context.text.bodySmall))
+              : _TasteRadar(tagCounts: tagCounts),
         ),
         const SizedBox(height: Sp.l),
         _ChartCard(
           title: 'Pengeluaran bulanan',
-          subtitle: 'Dalam ribu rupiah',
+          subtitle: 'Enam bulan terakhir, dalam ribu rupiah',
           height: 200,
-          child: _MonthlyBars(
-              keys: expenses.keys.toList(), values: expenses),
+          summary: 'Pengeluaran bulanan: '
+              '${recentMonths.map((m) => '$m ${formatRupiah(expenses[m]!)}').join(', ')}',
+          child: _MonthlyBars(keys: recentMonths, values: expenses),
         ),
       ],
     );
@@ -142,7 +167,8 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    return MergeSemantics(
+      child: AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -152,7 +178,7 @@ class _StatTile extends StatelessWidget {
             const SizedBox(width: Sp.s),
             Expanded(
                 child: Text(label,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: context.text.bodySmall)),
           ]),
@@ -160,11 +186,11 @@ class _StatTile extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(value,
-                style: context.text.displayMedium?.copyWith(
-                    fontSize: 28,
-                    fontFeatures: AppTokens.tabular)),
+                style: context.text.displaySmall
+                    ?.copyWith(fontFeatures: AppTokens.tabular)),
           ),
         ],
+      ),
       ),
     );
   }
@@ -175,8 +201,11 @@ class _ChartCard extends StatelessWidget {
   final String subtitle;
   final double height;
   final Widget child;
+  /// Isi grafik dalam kalimat, untuk pembaca layar.
+  final String summary;
   const _ChartCard(
       {required this.title,
+      required this.summary,
       required this.subtitle,
       required this.height,
       required this.child});
@@ -188,11 +217,17 @@ class _ChartCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: context.text.headlineSmall),
+          Semantics(
+              header: true,
+              child: Text(title, style: context.text.headlineSmall)),
           const SizedBox(height: Sp.xs),
           Text(subtitle, style: context.text.bodySmall),
           const SizedBox(height: Sp.l),
-          SizedBox(height: height, child: child),
+          Semantics(
+            label: summary,
+            excludeSemantics: true,
+            child: SizedBox(height: height, child: child),
+          ),
         ],
       ),
     );

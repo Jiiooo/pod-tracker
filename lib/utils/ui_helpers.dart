@@ -14,7 +14,9 @@ Future<void> showActionAnimation(
     context: context,
     barrierDismissible: false,
     barrierColor: Colors.black54,
-    pageBuilder: (_, _, _) => const SizedBox(),
+    // Back diblokir: pop tertunda di bawah akan menutup layar di bawahnya.
+    pageBuilder: (_, _, _) =>
+        const PopScope(canPop: false, child: SizedBox()),
     transitionBuilder: (ctx, anim, _, _) {
       final curved = CurvedAnimation(parent: anim, curve: Motion.curve);
       return FadeTransition(
@@ -22,7 +24,9 @@ Future<void> showActionAnimation(
         child: ScaleTransition(
           scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
           child: Center(
-            child: Material(
+            child: Semantics(
+              liveRegion: true,
+              child: Material(
               color: ctx.scheme.surface,
               borderRadius: BorderRadius.circular(Rd.dialog),
               child: Container(
@@ -51,6 +55,7 @@ Future<void> showActionAnimation(
                 ),
               ),
             ),
+            ),
           ),
         ),
       );
@@ -60,6 +65,20 @@ Future<void> showActionAnimation(
   return Future.delayed(const Duration(milliseconds: 1200), () {
     if (navigator.mounted) navigator.pop();
   });
+}
+
+/// Pesan error yang bisa dibaca pengguna untuk kegagalan jaringan.
+String friendlyError(Object error) {
+  final text = error.toString();
+  const offline = [
+    'SocketException',
+    'ClientException',
+    'AuthRetryableFetchException',
+    'Failed host lookup',
+  ];
+  return offline.any(text.contains)
+      ? 'Tidak ada koneksi internet. Coba lagi setelah tersambung.'
+      : text;
 }
 
 /// Dialog pesan standar (ikon + judul + isi + tombol "Mengerti").
@@ -78,7 +97,7 @@ Future<void> showMessageDialog(
         const SizedBox(width: Sp.m),
         Expanded(child: Text(title, style: ctx.text.titleMedium)),
       ]),
-      content: Text(message),
+      content: Text(friendlyError(message)),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(ctx), child: const Text('Mengerti')),

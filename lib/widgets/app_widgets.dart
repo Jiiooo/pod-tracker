@@ -92,9 +92,10 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: Sp.s),
-        child: Text(text.toUpperCase(),
-            style: context.text.labelSmall
-                ?.copyWith(letterSpacing: 0.8, fontWeight: FontWeight.w700)),
+        child: Semantics(
+          header: true,
+          child: Text(text, style: context.text.titleSmall),
+        ),
       );
 }
 
@@ -161,6 +162,7 @@ class EmptyState extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final IconData actionIcon;
 
   const EmptyState({
     super.key,
@@ -169,6 +171,7 @@ class EmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.actionIcon = Icons.add_rounded,
   });
 
   @override
@@ -188,9 +191,12 @@ class EmptyState extends StatelessWidget {
               child: Icon(icon, size: 40, color: context.scheme.primary),
             ),
             const SizedBox(height: Sp.xl),
-            Text(title,
-                style: context.text.headlineSmall,
-                textAlign: TextAlign.center),
+            Semantics(
+              header: true,
+              child: Text(title,
+                  style: context.text.headlineSmall,
+                  textAlign: TextAlign.center),
+            ),
             const SizedBox(height: Sp.s),
             Text(message,
                 textAlign: TextAlign.center,
@@ -203,7 +209,7 @@ class EmptyState extends StatelessWidget {
                     minimumSize: const Size(0, 52),
                     padding: const EdgeInsets.symmetric(horizontal: Sp.xxl)),
                 onPressed: onAction,
-                icon: const Icon(Icons.add_rounded),
+                icon: Icon(actionIcon),
                 label: Text(actionLabel!),
               ),
             ],

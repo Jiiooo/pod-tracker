@@ -33,7 +33,10 @@ class ProfileAvatar extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          GestureDetector(
+          Semantics(
+            button: avatarUrl != null,
+            label: avatarUrl == null ? 'Belum ada foto profil' : 'Lihat foto profil',
+            child: GestureDetector(
             onTap: avatarUrl == null
                 ? null
                 : () {
@@ -68,23 +71,30 @@ class ProfileAvatar extends StatelessWidget {
               ),
             ),
           ),
+          ),
           if (isEditing)
             Positioned(
-              bottom: -4,
-              right: -4,
-              child: SizedBox(
-                width: 48,
-                height: 48,
-                child: Center(
-                  child: Material(
-                    color: scheme.primary,
-                    shape: CircleBorder(
-                        side: BorderSide(color: scheme.surface, width: 3)),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: isUploading ? null : onUpload,
-                      child: Padding(
+              // Di dalam batas Stack: bagian di luar batas tidak bisa disentuh.
+              bottom: 0,
+              right: 0,
+              child: Semantics(
+                button: true,
+                label: 'Ganti foto profil',
+                child: InkResponse(
+                  onTap: isUploading ? null : onUpload,
+                  radius: 24,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: Container(
                         padding: const EdgeInsets.all(Sp.s),
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.surface, width: 3),
+                        ),
                         child: isUploading
                             ? SizedBox(
                                 width: 18,
@@ -92,9 +102,7 @@ class ProfileAvatar extends StatelessWidget {
                                 child: CircularProgressIndicator(
                                     color: scheme.onPrimary, strokeWidth: 2))
                             : Icon(Icons.camera_alt_rounded,
-                                color: scheme.onPrimary,
-                                size: 18,
-                                semanticLabel: 'Ganti foto profil'),
+                                color: scheme.onPrimary, size: 18),
                       ),
                     ),
                   ),

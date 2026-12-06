@@ -123,7 +123,10 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
-      firstDate: DateTime(2020),
+      // Data impor bisa lebih tua dari 2020; date picker menolak itu.
+      firstDate: _selectedDate.isBefore(DateTime(2020))
+          ? _selectedDate
+          : DateTime(2020),
       lastDate: DateTime(2100),
     );
     if (picked != null) setState(() => _selectedDate = picked);
@@ -188,7 +191,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     }
     {
       final finalDeviceName = _selectedDevice == 'Lainnya'
-          ? _customDeviceController.text
+          ? _customDeviceController.text.trim()
           : _selectedDevice;
 
       final provider = Provider.of<PodProvider>(context, listen: false);
@@ -207,8 +210,8 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
         id: widget.configToEdit?.id ?? DateTime.now().toString(),
         userId: myUserId,
         deviceName: finalDeviceName,
-        resistance: double.parse(_resistanceController.text),
-        liquidName: _liquidController.text,
+        resistance: parseDecimal(_resistanceController.text)!,
+        liquidName: _liquidController.text.trim(),
         optimalWattage: int.parse(_wattageController.text),
         airflowLevel: _airflow,
         flavorRating: _rating,
@@ -406,7 +409,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                         labelText: 'Nama liquid',
                       ),
                       validator: (value) =>
-                          value!.isEmpty ? 'Wajib diisi' : null,
+                          value!.trim().isEmpty ? 'Wajib diisi' : null,
                       onChanged: (v) {
                         _nameDebounce?.cancel();
                         _nameDebounce =
