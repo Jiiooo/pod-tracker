@@ -234,19 +234,11 @@ class _ThemeModeTile extends StatelessWidget {
             width: double.infinity,
             child: SegmentedButton<ThemeMode>(
               showSelectedIcon: false,
+              // Tanpa ikon: di 360 dp dengan font besar label terpotong.
               segments: const [
-                ButtonSegment(
-                    value: ThemeMode.system,
-                    icon: Icon(Icons.brightness_auto_rounded),
-                    label: Text('Sistem')),
-                ButtonSegment(
-                    value: ThemeMode.light,
-                    icon: Icon(Icons.light_mode_rounded),
-                    label: Text('Terang')),
-                ButtonSegment(
-                    value: ThemeMode.dark,
-                    icon: Icon(Icons.dark_mode_rounded),
-                    label: Text('Gelap')),
+                ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
+                ButtonSegment(value: ThemeMode.light, label: Text('Terang')),
+                ButtonSegment(value: ThemeMode.dark, label: Text('Gelap')),
               ],
               selected: {mode},
               onSelectionChanged: (s) {

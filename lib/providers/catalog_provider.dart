@@ -13,13 +13,12 @@ class LiquidCategory {
   final String title;
   final String nicotine;
   final String subtitle;
-  final Color themeColor;
   final IconData icon;
   final List<DeviceSetup> setups;
 
   LiquidCategory({
     required this.title, required this.nicotine, required this.subtitle,
-    required this.themeColor, required this.icon, required this.setups,
+    required this.icon, required this.setups,
   });
 }
 
@@ -66,7 +65,6 @@ class CatalogProvider extends ChangeNotifier {
           title: data['title'],
           nicotine: data['nicotine'],
           subtitle: data['subtitle'],
-          themeColor: Color(int.parse(data['theme_color'])), // Ubah Hex String (0xFF...) jadi Color
           icon: _getIconFromName(data['icon_name']),
           setups: parsedSetups,
         );

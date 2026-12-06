@@ -164,16 +164,6 @@ class AppTheme {
           textStyle: _s(15, FontWeight.w700, scheme.onPrimary),
         ),
       ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          minimumSize: buttonSize,
-          shape: buttonShape,
-          elevation: 0,
-          backgroundColor: c.accent,
-          foregroundColor: scheme.onPrimary,
-          textStyle: _s(15, FontWeight.w700, scheme.onPrimary),
-        ),
-      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: buttonSize,
@@ -214,7 +204,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         indicatorColor: c.accentSoft,
         elevation: 0,
-        height: 68,
+        height: 72,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
               size: 24,

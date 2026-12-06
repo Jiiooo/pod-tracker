@@ -48,9 +48,9 @@ class AppColors {
     outline: Color(0xFFE3E6EB),
     textPrimary: Color(0xFF0F1217),
     textSecondary: Color(0xFF5B6472),
-    accent: Color(0xFF0891B2),
-    success: Color(0xFF059669),
+    accent: Color(0xFF0E7490),
+    success: Color(0xFF047857),
     warning: Color(0xFFB45309),
-    danger: Color(0xFFDC2626),
+    danger: Color(0xFFB91C1C),
   );
 }

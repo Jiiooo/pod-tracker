@@ -18,7 +18,16 @@ class ArchiveView extends StatelessWidget {
     final archived = context
         .select<PodProvider, List<PodConfig>>((p) => p.archivedConfigs);
 
-    final Widget body = archived.isEmpty
+    final filtering = context
+        .select<PodProvider, bool>((p) => p.selectedTags.isNotEmpty);
+
+    final Widget body = archived.isEmpty && filtering
+        ? const EmptyState(
+            icon: Icons.filter_alt_off_rounded,
+            title: 'Tidak ada yang cocok',
+            message: 'Tidak ada arsip dengan rasa ini. Pilih "Semua".',
+          )
+        : archived.isEmpty
         ? const EmptyState(
             icon: Icons.inventory_2_outlined,
             title: 'Arsip kosong',

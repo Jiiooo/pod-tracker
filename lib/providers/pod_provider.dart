@@ -73,7 +73,6 @@ class PodProvider with ChangeNotifier {
   List<PodConfig> _configs = [];
   List<PodConfig> get configs => _configs;
 
-  // --- VARIABEL LOADING YANG HILANG ---
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
@@ -120,6 +119,7 @@ class PodProvider with ChangeNotifier {
   void clearData() {
     _configs = [];
     _selectedTags = {};
+    _searchQuery = '';
     _dirty = true;
     notifyListeners();
   }
@@ -358,6 +358,7 @@ class PodProvider with ChangeNotifier {
   }
 
   // --- 3. FILTER, SORTING & STATISTIK UI ---
+  String get searchQuery => _searchQuery;
   void setSearchQuery(String query) { _searchQuery = query; _dirty = true; notifyListeners(); }
   String get sortBy => _sortBy;
   void setSortBy(String sort) { _sortBy = sort; _dirty = true; notifyListeners(); }
@@ -438,8 +439,6 @@ class PodProvider with ChangeNotifier {
     _activeCache = active;
     _archivedCache = live.where((c) => !c.isStillActive && tagOk(c)).toList();
   }
-
-  double get totalExpense => _configs.where((c) => !c.isDeleted).fold(0.0, (sum, item) => sum + item.totalPrice);
 
   // --- 4. ARSIP & EXPORT CSV ---
   Future<void> archiveConfig(String id) async {

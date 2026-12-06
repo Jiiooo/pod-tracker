@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
@@ -187,6 +188,10 @@ Future<void> showSuccessAnimation(BuildContext context, String message) {
       context, message, Icons.check_rounded, context.tokens.success);
 }
 
+/// Angka desimal dari input pengguna; keyboard Indonesia memakai koma.
+double? parseDecimal(String text) =>
+    double.tryParse(text.trim().replaceAll(',', '.'));
+
 /// Baris input Resistance + Wattage.
 class ResistanceWattageRow extends StatelessWidget {
   final TextEditingController resistanceController;
@@ -220,7 +225,9 @@ class ResistanceWattageRow extends StatelessWidget {
             style: numStyle,
             decoration: const InputDecoration(labelText: 'Resistance', suffixText: 'Ω'),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            validator: (v) => v!.isEmpty ? 'Wajib' : null,
+            validator: (v) => v!.trim().isEmpty
+                ? 'Wajib'
+                : ((parseDecimal(v) ?? 0) > 0 ? null : 'Angka tidak valid'),
           ),
         ),
         const SizedBox(width: Sp.m),
@@ -232,6 +239,7 @@ class ResistanceWattageRow extends StatelessWidget {
             style: numStyle,
             decoration: const InputDecoration(labelText: 'Wattage', suffixText: 'W'),
             keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             validator: (v) => v!.isEmpty ? 'Wajib' : null,
           ),
         ),
@@ -268,8 +276,15 @@ class AirflowAndRatingSection extends StatelessWidget {
           decoration: const InputDecoration(
               labelText: 'Posisi airflow', prefixIcon: Icon(Icons.air_rounded)),
           items: [
-            for (final e in ['Tertutup Rapat', 'Setengah', 'Terbuka Penuh'])
-              DropdownMenuItem(value: e, child: Text(e)),
+            // Data impor/cloud bisa berisi nilai lain; tetap harus ada di daftar.
+            for (final e in {
+              'Tertutup Rapat',
+              'Setengah',
+              'Terbuka Penuh',
+              airflow,
+            })
+              DropdownMenuItem(
+                  value: e, child: Text(e.isEmpty ? 'Belum diisi' : e)),
           ],
           onChanged: (v) => onAirflowChanged(v!),
         ),
@@ -283,7 +298,10 @@ class AirflowAndRatingSection extends StatelessWidget {
                   ?.copyWith(fontFeatures: AppTokens.tabular)),
         ]),
         Slider(
-          value: rating,
+          // Rating 0 (belum dinilai) tetap tersimpan sampai slider digeser.
+          value: rating.clamp(1.0, 5.0),
+          semanticFormatterCallback: (v) =>
+              'Rating ${v.toStringAsFixed(1)} dari 5',
           min: 1.0,
           max: 5.0,
           divisions: 40,

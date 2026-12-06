@@ -26,24 +26,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // 2. DAFTAR MANUAL (EMAIL & PASSWORD)
-  Future<String?> registerWithEmail(String email, String password) async {
-    _setLoading(true);
-    try {
-      await _supabase.auth.signUp(
-        email: email,
-        password: password,
-        data: {'registration_complete': true},
-      );
-      return null;
-    } catch (e) {
-      return e.toString();
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  // 3. LOGIKA CERDAS GOOGLE (SSO) DENGAN PEMISAHAN LOGIN & DAFTAR
+  // 2. LOGIKA CERDAS GOOGLE (SSO) DENGAN PEMISAHAN LOGIN & DAFTAR
   Future<String?> authenticateWithGoogle({required bool isLogin}) async {
     _setLoading(true);
     try {
@@ -97,7 +80,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // 4. SIMPAN PASSWORD BARU SETELAH DAFTAR VIA GOOGLE
+  // 3. SIMPAN PASSWORD BARU SETELAH DAFTAR VIA GOOGLE
   Future<String?> setPassword(String password) async {
     _setLoading(true);
     try {
@@ -115,7 +98,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // 5. BATALKAN REGISTRASI (Jika user menekan tombol Back)
+  // 4. BATALKAN REGISTRASI (Jika user menekan tombol Back)
   Future<void> cancelRegistration() async {
     _setLoading(true);
     try {

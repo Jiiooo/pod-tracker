@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/pod_provider.dart';
+import '../../theme/app_spacing.dart';
 
 /// Baris FilterChip tag rasa (disembunyikan bila belum ada tag).
 class TagFilterBar extends StatelessWidget {
@@ -13,13 +14,13 @@ class TagFilterBar extends StatelessWidget {
     if (tags.isEmpty) return const SizedBox.shrink();
     final selected = provider.selectedTags.map((t) => t.toLowerCase()).toSet();
     return SizedBox(
-      height: 44,
+      height: 56,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.l, vertical: Sp.xs),
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: Sp.s),
             child: FilterChip(
               label: const Text('Semua'),
               selected: selected.isEmpty,
@@ -28,7 +29,7 @@ class TagFilterBar extends StatelessWidget {
           ),
           for (final t in tags)
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: Sp.s),
               child: FilterChip(
                 label: Text(t),
                 selected: selected.contains(t.toLowerCase()),

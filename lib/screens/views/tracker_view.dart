@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -14,7 +15,6 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
 import '../../utils/photo_storage.dart';
-import '../../utils/ui_helpers.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/share_poster.dart';
 import '../add_config_screen.dart';
@@ -31,11 +31,22 @@ class TrackerView extends StatelessWidget {
     final hasPending = context.select<PodProvider, bool>(
         (p) => p.syncError != null || p.pendingCount > 0);
 
+    final filtering = context.select<PodProvider, bool>(
+        (p) => p.searchQuery.isNotEmpty || p.selectedTags.isNotEmpty);
+
     Widget body;
     if (isLoading && configs.isEmpty) {
       body = const _ShimmerList();
+    } else if (configs.isEmpty && filtering) {
+      body = const EmptyState(
+        key: ValueKey('no-match'),
+        icon: Icons.search_off_rounded,
+        title: 'Tidak ada yang cocok',
+        message: 'Ubah kata pencarian atau pilih "Semua" pada filter rasa.',
+      );
     } else if (configs.isEmpty) {
       body = EmptyState(
+        key: const ValueKey('empty'),
         icon: Icons.water_drop_outlined,
         title: 'Belum ada pod',
         message: 'Catat setup pertamamu untuk mulai melacak rasa dan biaya.',
@@ -57,7 +68,7 @@ class TrackerView extends StatelessWidget {
             duration: Motion.of(context),
             switchInCurve: Motion.curve,
             child: KeyedSubtree(
-                key: ValueKey(body.runtimeType), child: body),
+                key: ValueKey(body.key ?? body.runtimeType), child: body),
           ),
         ),
       ],
@@ -100,8 +111,21 @@ class _SyncBanner extends StatelessWidget {
   }
 }
 
-class _SearchSortRow extends StatelessWidget {
+class _SearchSortRow extends StatefulWidget {
   const _SearchSortRow();
+
+  @override
+  State<_SearchSortRow> createState() => _SearchSortRowState();
+}
+
+class _SearchSortRowState extends State<_SearchSortRow> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,13 +136,27 @@ class _SearchSortRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.s),
       child: Row(children: [
         Expanded(
-          child: TextField(
-            onChanged: provider.setSearchQuery,
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              hintText: 'Cari liquid atau device',
-              prefixIcon: Icon(Icons.search_rounded),
-              contentPadding: EdgeInsets.symmetric(vertical: Sp.m),
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _controller,
+            builder: (context, value, _) => TextField(
+              controller: _controller,
+              onChanged: provider.setSearchQuery,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Cari liquid atau device',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: value.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          _controller.clear();
+                          provider.setSearchQuery('');
+                        },
+                      ),
+                contentPadding: const EdgeInsets.symmetric(vertical: Sp.m),
+              ),
             ),
           ),
         ),
@@ -154,13 +192,17 @@ class _ShimmerList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return ListView.builder(
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      label: 'Memuat data',
+      child: ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
       itemCount: 3,
       padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.l),
       itemBuilder: (_, _) => Padding(
         padding: const EdgeInsets.only(bottom: Sp.m),
         child: Shimmer.fromColors(
+          enabled: animate,
           baseColor: t.surfaceRaised,
           highlightColor: t.outline,
           child: Container(
@@ -169,6 +211,7 @@ class _ShimmerList extends StatelessWidget {
                 color: t.surfaceRaised, borderRadius: Rd.cardR),
           ),
         ),
+      ),
       ),
     );
   }
@@ -194,6 +237,22 @@ class _PodList extends StatelessWidget {
 class PodCard extends StatelessWidget {
   final PodConfig config;
   const PodCard({super.key, required this.config});
+
+  void _archive(BuildContext context) {
+    final provider = context.read<PodProvider>();
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('"${config.liquidName}" disimpan ke Arsip'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Urungkan',
+          onPressed: () => provider.restoreConfig(config.id),
+        ),
+      ));
+    provider.archiveConfig(config.id);
+  }
 
   Future<void> _share(BuildContext context) async {
     HapticFeedback.heavyImpact();
@@ -238,12 +297,14 @@ class PodCard extends StatelessWidget {
               style: context.text.labelLarge?.copyWith(color: scheme.surface)),
         ]),
       ),
-      onDismissed: (_) {
-        context.read<PodProvider>().archiveConfig(config.id);
-        showActionAnimation(
-            context, 'Disimpan ke Arsip', Icons.inventory_2_rounded, t.warning);
-      },
-      child: PressScale(
+      onDismissed: (_) => _archive(context),
+      child: Semantics(
+        // Alternatif geser untuk pembaca layar.
+        customSemanticsActions: {
+          const CustomSemanticsAction(label: 'Arsipkan'): () =>
+              _archive(context),
+        },
+        child: PressScale(
         child: AppCard(
           padding: EdgeInsets.zero,
           onTap: () {
@@ -258,7 +319,12 @@ class PodCard extends StatelessWidget {
             children: [
               AspectRatio(
                 aspectRatio: 16 / 10,
-                child: GestureDetector(
+                child: Semantics(
+                  button: config.imagePath != null,
+                  label: config.imagePath == null
+                      ? null
+                      : 'Lihat foto ${config.liquidName}',
+                  child: GestureDetector(
                   onTap: config.imagePath == null
                       ? null
                       : () {
@@ -282,6 +348,7 @@ class PodCard extends StatelessWidget {
                               value: config.imagePath!, fit: BoxFit.cover),
                     ),
                   ),
+                ),
                 ),
               ),
               Padding(
@@ -371,9 +438,10 @@ class PodCard extends StatelessWidget {
                       padding: const EdgeInsets.only(right: Sp.l),
                       child: Row(children: [
                         RatingStars(config.flavorRating),
-                        const Spacer(),
+                        const SizedBox(width: Sp.m),
                         if (config.totalPrice > 0)
-                          Column(
+                          Expanded(
+                            child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(formatRupiah(config.totalPrice),
@@ -382,10 +450,12 @@ class PodCard extends StatelessWidget {
                               if (config.price > 0 && config.podPrice > 0)
                                 Text(
                                     'Liquid ${formatRupiah(config.price)} + Pod ${formatRupiah(config.podPrice)}',
+                                    textAlign: TextAlign.end,
                                     style: context.text.bodySmall?.copyWith(
                                         color: context.tokens.textSecondary,
                                         fontFeatures: AppTokens.tabular)),
                             ],
+                          ),
                           ),
                       ]),
                     ),
@@ -395,6 +465,7 @@ class PodCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

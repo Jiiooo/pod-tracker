@@ -17,12 +17,18 @@ class InfoScreen extends StatelessWidget {
     final catalogs = context
         .select<CatalogProvider, List<LiquidCategory>>((p) => p.catalogs);
 
-    if (isLoading) return const Center(child: CircularProgressIndicator());
+    if (isLoading) {
+      return const Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Memuat panduan'));
+    }
     if (catalogs.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.menu_book_outlined,
         title: 'Panduan belum tersedia',
         message: 'Gagal memuat katalog panduan. Periksa koneksimu lalu coba lagi.',
+        actionLabel: 'Coba lagi',
+        actionIcon: Icons.refresh_rounded,
+        onAction: context.read<CatalogProvider>().fetchCatalogs,
       );
     }
 
