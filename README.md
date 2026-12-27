@@ -113,7 +113,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A[SplashScreen] --> B{Supabase session?}
+    A[App start + splash overlay] --> B{Supabase session?}
     B -- no --> L[LoginScreen] <--> R[RegisterScreen]
     B -- yes --> C{Profile name set?}
     C -- no --> M[MandatoryProfileScreen]

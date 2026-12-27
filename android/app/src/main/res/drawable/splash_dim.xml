@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pod redup: frame pertama splash Flutter (lib/splash/vape_mark.dart). Kanvas 288 dp,
+     logo 224 dp di tengah, muat dalam lingkaran 192 dp Android 12. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:translateX="32"
+        android:translateY="32"
+        android:scaleX="0.21875"
+        android:scaleY="0.21875">
+        <path
+            android:fillColor="#211D17"
+            android:pathData="M410,123L614,123Q696,123 696,199.5L696,199.5Q696,276 614,276L410,276Q328,276 328,199.5L328,199.5Q328,123 410,123Z" />
+        <path
+            android:fillColor="#151C22"
+            android:pathData="M369,307L655,307Q819,307 819,471L819,706Q819,870 655,870L369,870Q205,870 205,706L205,471Q205,307 369,307Z" />
+        <path
+            android:pathData="M338.5,666L512.5,492L686.5,737"
+            android:strokeColor="#29313A"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="26" />
+        <path
+            android:fillColor="#29313A"
+            android:pathData="M302.2,666A36.3,36.3 0 1,0 374.8,666A36.3,36.3 0 1,0 302.2,666Z" />
+        <path
+            android:fillColor="#29313A"
+            android:pathData="M476.2,492A36.3,36.3 0 1,0 548.8,492A36.3,36.3 0 1,0 476.2,492Z" />
+        <path
+            android:fillColor="#29313A"
+            android:pathData="M650.2,737A36.3,36.3 0 1,0 722.8,737A36.3,36.3 0 1,0 650.2,737Z" />
+    </group>
+</vector>

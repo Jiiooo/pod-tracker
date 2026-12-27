@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../splash/splash_target.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_tokens.dart';
 import 'app_widgets.dart';
@@ -25,7 +26,10 @@ class BrandLogo extends StatelessWidget {
       ),
       child: Padding(
         padding: EdgeInsets.all(size * 0.08),
-        child: Image.asset('assets/logo_foreground.png', fit: BoxFit.contain),
+        // Hanya gambarnya yang dituju splash; glow di luar kotak.
+        child: SplashTarget(
+          child: Image.asset('assets/logo_foreground.png', fit: BoxFit.contain),
+        ),
       ),
     );
   }

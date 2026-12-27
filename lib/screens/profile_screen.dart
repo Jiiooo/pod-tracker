@@ -119,7 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: Sp.l),
           AnimatedSwitcher(
-            duration: Motion.of(context, Motion.normal),
+            duration: Motion.normal,
             switchInCurve: Motion.curve,
             switchOutCurve: Motion.curve,
             child: _isEditing

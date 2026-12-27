@@ -1,0 +1,533 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../theme/app_colors.dart';
+import 'splash_physics.dart';
+import 'vape_mark.dart';
+import 'vapour_atlas.dart';
+
+/// Latar splash: selalu gelap, sama dengan `launch_background`.
+final splashBackground = AppColors.dark.background;
+
+/// Kanvas logo di tengah splash; muat dalam lingkaran 192 dp milik Android 12.
+const splashMarkSide = 224.0;
+
+double _span(double t, double from, double length) =>
+    ((t - from) / length).clamp(0.0, 1.0).toDouble();
+
+/// Lini masa dan keadaan yang digambar; dimajukan sekali per frame.
+class SplashScene extends ChangeNotifier {
+  SplashScene({this.onHaptic});
+
+  /// Paling cepat keluar; keluar selesai 0,6 detik kemudian.
+  static const exitFrom = 1.40;
+  static const exitLength = 0.60;
+
+  /// Jeda setelah jari terakhir diangkat.
+  static const rest = 0.7;
+
+  /// Hanya getar dari sentuhan.
+  final void Function()? onHaptic;
+
+  final physics = SplashPhysics();
+  double clock = 0;
+  double? exitAt;
+  double _lastLift = double.negativeInfinity;
+  bool _touched = false;
+
+  /// Saat kumparan terakhir disentuh lewat pod.
+  double flaredAt = double.negativeInfinity;
+
+  /// Tempat logo sungguhan, dalam koordinat splash; null = larut jadi uap.
+  Rect? target;
+
+  /// Kotak logo yang terakhir digambar.
+  Rect? mark;
+  bool _dissolved = false;
+
+  Size size = Size.zero;
+  double get exit => exitAt == null ? 0 : _span(clock, exitAt!, exitLength);
+  bool get exiting => exitAt != null;
+  bool get done => exit >= 1;
+
+  Rect get markRect => Rect.fromCenter(
+      center: size.center(Offset.zero), width: splashMarkSide, height: splashMarkSide);
+
+  /// Titik di layar untuk koordinat [p] kanvas logo (posisi tengah).
+  Offset onMark(Offset p) => markRect.topLeft + p * (splashMarkSide / VapeMark.canvas);
+  Offset get mouth => onMark(VapeMark.capRect.topCenter);
+
+  void resize(Size value) {
+    size = value;
+    physics.resize(value);
+  }
+
+  bool _onPod(Offset p) {
+    final topLeft = onMark(Offset(VapeMark.bodyRect.left, VapeMark.capRect.top));
+    return Rect.fromPoints(topLeft, onMark(VapeMark.bodyRect.bottomRight)).contains(p);
+  }
+
+  final _podFingers = <int>{};
+
+  void touchDown(int id, Offset p) {
+    if (exiting) return;
+    _touched = true;
+    physics.down(id, p);
+    if (_onPod(p)) {
+      _podFingers.add(id);
+      flaredAt = clock;
+      physics.burst(mouth, 9);
+      onHaptic?.call();
+    }
+  }
+
+  void touchMove(int id, Offset p) {
+    if (!exiting) physics.move(id, p);
+  }
+
+  void touchUp(int id) {
+    if (exiting) return;
+    final at = physics.fingers[id]?.position;
+    final tap = physics.up(id);
+    if (tap && !_podFingers.contains(id)) {
+      physics.ring(at!);
+      onHaptic?.call();
+    }
+    _podFingers.remove(id);
+    if (physics.fingers.isEmpty) _lastLift = clock;
+  }
+
+  /// [late]: sudah terlalu lama; bila layar tidak pernah disentuh, keluar sekarang.
+  void advance(double now, {bool late = false}) {
+    final dt = now - clock;
+    clock = now;
+    if (size.isEmpty) return;
+    // Uap mengalir dari mulut pod sesudah kumparan panas.
+    if (clock >= 0.42 && !exiting) {
+      physics.pour(mouth, clock < 1.25 ? 32 : 13, dt);
+    }
+    physics.step(dt);
+    if (exitAt == null &&
+        ((late && !_touched) ||
+            (clock >= exitFrom && physics.fingers.isEmpty && clock - _lastLift >= rest))) {
+      exitAt = clock;
+    }
+    if (exiting && target == null && !_dissolved && exit >= 0.12) {
+      _dissolved = true;
+      physics.burst(markRect.center, 18, spread: 60, size: 24);
+    }
+    notifyListeners();
+  }
+}
+
+/// Seluruh splash dalam satu lapisan: penutup, uap, logo, dan kata.
+/// Tanpa blur, `saveLayer`, atau shader per frame.
+class SplashPainter extends CustomPainter {
+  SplashPainter(this.scene, {required this.onError}) : super(repaint: scene) {
+    _atlas = VapourAtlas.build();
+    _renderWord();
+  }
+
+  final SplashScene scene;
+  final VoidCallback onError;
+
+  static const word = 'Pod Tracker';
+  static const _wordScale = 3.0;
+  static const _cool = Color(0xFFB9CBDC);
+  static const _fresh = Color(0xFFE4F6FA);
+  static const _warm = Color(0xFFFFA726);
+  static const _fringe = 24;
+  static const _ringPuffs = 40;
+  static const _max = SplashPhysics.count + SplashPhysics.maxRings * _ringPuffs * 3 ~/ 2 + _fringe * 4 + 24;
+
+  late final ui.Image _atlas;
+  late final ui.Image _word;
+  Size _wordSize = Size.zero;
+  final _letters = <Rect>[];
+
+  final _transforms = Float32List(_max * 4);
+  final _rects = Float32List(_max * 4);
+  final _colors = Int32List(_max);
+  int _sprites = 0;
+
+  final _fill = Paint();
+  final _atlasPaint = Paint()..filterQuality = FilterQuality.low;
+  final _wordPaint = Paint()..filterQuality = FilterQuality.medium;
+  final _cover = Path();
+  final _liquid = Path();
+  final _pop = List.filled(3, 0.0);
+
+  void _renderWord() {
+    final text = TextPainter(
+      text: const TextSpan(
+        text: word,
+        style: TextStyle(
+          fontFamily: 'PlusJakartaSans',
+          fontSize: 30,
+          fontWeight: FontWeight.w800,
+          fontVariations: [FontVariation('wght', 800)],
+          letterSpacing: -0.4,
+          color: Color(0xFFF2F4F7),
+          height: 1.3,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    _wordSize = text.size;
+    for (var i = 0; i < word.length; i++) {
+      final box =
+          text.getBoxesForSelection(TextSelection(baseOffset: i, extentOffset: i + 1)).first;
+      _letters.add(Rect.fromLTRB(box.left, 0, box.right, _wordSize.height));
+    }
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(_wordScale);
+    text.paint(canvas, Offset.zero);
+    final picture = recorder.endRecording();
+    _word = picture.toImageSync(
+        (_wordSize.width * _wordScale).ceil(), (_wordSize.height * _wordScale).ceil());
+    picture.dispose();
+    text.dispose();
+  }
+
+  void dispose() {
+    _atlas.dispose();
+    _word.dispose();
+  }
+
+  /// Tambah satu sprite uap: pusat, jari-jari, putaran, warna.
+  void _sprite(int variant, double x, double y, double radius, double angle, int argb) {
+    if (_sprites >= _max) return;
+    final source = VapourAtlas.rects[variant];
+    final scale = radius * 2 / VapourAtlas.cell;
+    final cos = math.cos(angle) * scale, sin = math.sin(angle) * scale;
+    const half = VapourAtlas.cell / 2;
+    final i = _sprites * 4;
+    _transforms[i] = cos;
+    _transforms[i + 1] = sin;
+    _transforms[i + 2] = x - cos * half + sin * half;
+    _transforms[i + 3] = y - sin * half - cos * half;
+    _rects[i] = source.left;
+    _rects[i + 1] = source.top;
+    _rects[i + 2] = source.right;
+    _rects[i + 3] = source.bottom;
+    _colors[_sprites++] = argb;
+  }
+
+  static int _argb(Color color, double alpha) =>
+      ((alpha.clamp(0.0, 1.0) * 255).round() << 24) | (color.toARGB32() & 0xFFFFFF);
+
+  void _flush(Canvas canvas) {
+    if (_sprites == 0) return;
+    canvas.drawRawAtlas(
+      _atlas,
+      Float32List.sublistView(_transforms, 0, _sprites * 4),
+      Float32List.sublistView(_rects, 0, _sprites * 4),
+      Int32List.sublistView(_colors, 0, _sprites),
+      BlendMode.modulate,
+      null,
+      _atlasPaint,
+    );
+    _sprites = 0;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final saves = canvas.getSaveCount();
+    try {
+      _paint(canvas, size);
+    } catch (_) {
+      _sprites = 0;
+      canvas.restoreToCount(saves);
+      onError();
+    }
+  }
+
+  void _paint(Canvas canvas, Size size) {
+    final e = scene.exit;
+    final thinning = 1 - _span(e, 0.05, 0.75);
+    _paintCover(canvas, size, e);
+    _addPuffs(0, SplashPhysics.ambient, _span(scene.clock, 0, 0.28) * thinning);
+    _addHeat();
+    _flush(canvas);
+    _paintMark(canvas, e);
+    _addPuffs(SplashPhysics.ambient, SplashPhysics.count, thinning);
+    _addRings(thinning);
+    _flush(canvas);
+    _paintWord(canvas, size, e);
+  }
+
+  /// Penutup gelap; saat keluar tepi bawahnya naik seperti menguap.
+  void _paintCover(Canvas canvas, Size size, double e) {
+    _fill.color = splashBackground;
+    if (e == 0) {
+      canvas.drawRect(Offset.zero & size, _fill);
+      return;
+    }
+    final rise = Curves.easeInOutSine.transform(_span(e, 0.06, 0.9));
+    final base = size.height + 90 - (size.height + 200) * rise;
+    double edge(double x) =>
+        base +
+        math.sin(math.pi * rise) *
+            (26 * math.sin(x * 0.019 + scene.clock * 5) +
+                15 * math.sin(x * 0.047 - scene.clock * 7) +
+                // Tengah tertinggal sedikit di belakang logo yang terbang.
+                30 * math.sin(math.pi * x / size.width));
+    _cover
+      ..reset()
+      ..moveTo(0, -1)
+      ..lineTo(size.width, -1);
+    const steps = 36;
+    for (var i = steps; i >= 0; i--) {
+      final x = size.width * i / steps;
+      _cover.lineTo(x, math.max(-1, edge(x)));
+    }
+    canvas.drawPath(_cover..close(), _fill);
+    // Jumbai: kabut lembut sewarna penutup, makin tipis ke bawah.
+    const layers = [(0.0, 34.0, 1.0), (20.0, 46.0, 0.62), (42.0, 58.0, 0.3)];
+    for (var row = 0; row < layers.length; row++) {
+      final (drop, radius, alpha) = layers[row];
+      for (var i = 0; i < _fringe; i++) {
+        final x = size.width * (i + (row.isOdd ? 0.5 : 0)) / (_fringe - 1);
+        final wobble = math.sin(i * 2.7 + row * 1.9 + scene.clock * 3);
+        _sprite(
+          VapourAtlas.glow,
+          x,
+          edge(x) + drop + wobble * 11,
+          radius + 9 * wobble,
+          0,
+          _argb(splashBackground, alpha),
+        );
+        if (row == 1) {
+          _sprite(i % VapourAtlas.wisps, x, edge(x) + 34 + wobble * 16, 46 + 12 * wobble,
+              i * 1.3 + scene.clock * (i.isEven ? 1.4 : -1.1), _argb(splashBackground, 0.7));
+        }
+      }
+    }
+    // Sedikit uap terang ikut naik di tepi, agar tepinya terbaca di atas tema gelap.
+    for (var i = 0; i < 11; i++) {
+      final x = size.width * (i + 0.4) / 11;
+      _sprite(i % VapourAtlas.wisps, x, edge(x) + 12 * math.sin(i * 4.1),
+          46 + 16 * math.sin(i * 1.7), i + scene.clock * 2,
+          _argb(_cool, 0.16 * math.sin(math.pi * rise)));
+    }
+    _flush(canvas);
+  }
+
+  void _addPuffs(int from, int to, double global) {
+    if (global <= 0) return;
+    final p = scene.physics;
+    final mouth = scene.mouth;
+    for (var i = from; i < to; i++) {
+      final fade = p.fade(i);
+      if (fade <= 0) continue;
+      final emitted = i >= SplashPhysics.ambient;
+      final t = p.age[i] / p.life[i];
+      // Puff pancar mengembang sambil menipis.
+      final radius = p.radius[i] * (emitted ? 1 + 3.2 * t : 1 + 0.25 * t);
+      var color = emitted ? Color.lerp(_fresh, _cool, t)! : _cool;
+      var alpha = p.strength[i] * fade * global;
+      // Uap sekitar pod sedikit mengambil warna cairannya.
+      final near = 1 - ((Offset(p.x[i], p.y[i]) - mouth).distance / 210).clamp(0.0, 1.0);
+      color = Color.lerp(color, VapeMark.body, near * 0.22)!;
+      final hot = p.heat[i];
+      if (hot > 0.02) {
+        color = Color.lerp(color, _warm, math.min(1.0, hot))!;
+        alpha *= 1 + hot * 1.1;
+      }
+      _sprite(p.variant[i], p.x[i], p.y[i], radius, p.angle[i], _argb(color, alpha));
+    }
+  }
+
+  /// Cahaya amber di bawah jari yang menahan.
+  void _addHeat() {
+    for (final f in scene.physics.fingers.values) {
+      if (f.warmth <= 0) continue;
+      final breathe = 1 + 0.07 * math.sin(scene.physics.time * 7);
+      _sprite(VapourAtlas.glow, f.position.dx, f.position.dy, 115 * breathe, 0,
+          _argb(_warm, 0.3 * f.warmth));
+      _sprite(VapourAtlas.glow, f.position.dx, f.position.dy, 52 * breathe, 0,
+          _argb(VapeMark.cap, 0.42 * f.warmth));
+    }
+  }
+
+  /// Cincin asap: deretan puff pada lingkaran yang melebar.
+  void _addRings(double global) {
+    final p = scene.physics;
+    for (final r in p.rings) {
+      final age = p.time - r.born;
+      final t = age / SplashPhysics.ringLife;
+      final radius = SplashPhysics.ringRadius(age);
+      final alpha = 0.55 * math.min(1.0, age / 0.05) * (1 - t) * global;
+      if (alpha <= 0.01) continue;
+      for (var i = 0; i < _ringPuffs; i++) {
+        final a = 2 * math.pi * i / _ringPuffs;
+        final wobble = 1 + 0.06 * math.sin(i * 3.1 + age * 9) + 0.04 * math.sin(i * 1.3);
+        final x = r.center.dx + math.cos(a) * radius * wobble;
+        final y = r.center.dy + math.sin(a) * radius * wobble * 0.92;
+        final thick = 11 + 20 * t + radius * 0.07 + 4 * math.sin(i * 2.3);
+        // Selang-seling: kabut bulat menyambung cincin, serabut memberi tekstur.
+        if (i.isEven) {
+          _sprite(VapourAtlas.glow, x, y, thick * 1.1, 0, _argb(_cool, alpha * 0.34));
+        }
+        _sprite(i % VapourAtlas.wisps, x, y, thick * 1.35, i * 2.4 + age * (i.isEven ? 5 : -3),
+            _argb(_fresh, alpha * 0.62));
+      }
+    }
+  }
+
+  /// Kotak tempat logo digambar saat ini.
+  Rect _markAt(double e) {
+    final from = scene.markRect;
+    final to = scene.target;
+    if (to == null) {
+      final drift = Curves.easeIn.transform(_span(e, 0.05, 0.7));
+      return from.shift(Offset(0, -54 * drift));
+    }
+    final fly = Curves.easeInOutCubic.transform(_span(e, 0.08, 0.82));
+    final side = to.shortestSide;
+    if (fly >= 1) return Rect.fromCenter(center: to.center, width: side, height: side);
+    // Lintasan melengkung: mendatar dulu, lalu naik.
+    final a = from.center, b = to.center;
+    final control = Offset(ui.lerpDouble(a.dx, b.dx, 0.9)!, ui.lerpDouble(a.dy, b.dy, 0.12)!);
+    final u = 1 - fly;
+    final c = a * (u * u) + control * (2 * u * fly) + b * (fly * fly);
+    final s = ui.lerpDouble(from.width, side, fly)!;
+    return Rect.fromCenter(center: c, width: s, height: s);
+  }
+
+  void _paintMark(Canvas canvas, double e) {
+    final rect = _markAt(e);
+    scene.mark = rect;
+    final alpha = scene.target == null ? 1 - _span(e, 0.08, 0.45) : 1.0;
+    if (alpha <= 0) return;
+    final clock = scene.clock;
+    final scale = rect.width / VapeMark.canvas;
+    canvas.save();
+    canvas.translate(rect.left, rect.top);
+    canvas.scale(scale);
+
+    final heat = Curves.easeInOut.transform(_span(clock, 0.04, 0.4));
+    final level = Curves.easeInOutSine.transform(_span(clock, 0.30, 0.60));
+    final lit = _span(clock, 0.40, 0.28);
+    // Sentuhan sebelum keluar boleh menyala lagi.
+    final flare = (1 - _span(clock - scene.flaredAt, 0, 0.45)) * (1 - _span(e, 0, 0.2));
+
+    if (level >= 1) {
+      VapeMark.paintShape(canvas, VapeMark.bodyPath, VapeMark.body.withValues(alpha: alpha));
+    } else {
+      VapeMark.paintShape(canvas, VapeMark.bodyPath, VapeMark.dimBody.withValues(alpha: alpha));
+    }
+    VapeMark.paintShape(canvas, VapeMark.capPath,
+        Color.lerp(VapeMark.dimCap, VapeMark.cap, lit)!.withValues(alpha: alpha));
+
+    // Kumparan: redup, lalu jalur panas yang merambat dari simpul ke simpul.
+    for (var i = 0; i < 3; i++) {
+      final reached = 0.04 + 0.4 * _easeInverse(VapeMark.nodeAt(i));
+      final t = _span(clock, reached, 0.2);
+      _pop[i] = t == 0 ? 0 : 1 + 0.45 * math.sin(math.pi * t) * (1 - t * 0.5);
+    }
+    if (level >= 1) {
+      VapeMark.paintCoil(canvas, VapeMark.ink.withValues(alpha: alpha));
+    } else {
+      VapeMark.paintCoil(canvas, VapeMark.dimCoil);
+      if (clock > 0.04) _paintHot(canvas, heat);
+      if (level > 0) _paintLiquid(canvas, level, clock);
+    }
+    if (flare > 0) {
+      VapeMark.paintCoil(canvas, Color.lerp(VapeMark.cap, Colors.white, flare * 0.3)!
+          .withValues(alpha: flare * alpha));
+      for (var i = 0; i < 3; i++) {
+        _paintGlow(canvas, VapeMark.nodes[i], 130, 0.6 * flare);
+      }
+    }
+    canvas.restore();
+  }
+
+  /// Kebalikan kurva easeInOut (kira-kira) agar simpul meletup saat dilewati.
+  static double _easeInverse(double value) {
+    var low = 0.0, high = 1.0;
+    for (var i = 0; i < 12; i++) {
+      final mid = (low + high) / 2;
+      Curves.easeInOut.transform(mid) < value ? low = mid : high = mid;
+    }
+    return high;
+  }
+
+  void _paintGlow(Canvas canvas, Offset at, double radius, double alpha) {
+    _atlasPaint.colorFilter = const ColorFilter.mode(VapeMark.cap, BlendMode.srcIn);
+    _atlasPaint.color = Color.fromRGBO(0, 0, 0, alpha.clamp(0.0, 1.0));
+    canvas.drawImageRect(_atlas, VapourAtlas.rects[VapourAtlas.glow],
+        Rect.fromCircle(center: at, radius: radius), _atlasPaint);
+    _atlasPaint
+      ..colorFilter = null
+      ..color = const Color(0xFF000000);
+  }
+
+  void _paintHot(Canvas canvas, double heat) {
+    VapeMark.paintCoil(canvas, VapeMark.cap, progress: heat, pop: _pop);
+    if (heat >= 1) return;
+    final tip = VapeMark.along(heat);
+    _paintGlow(canvas, tip, 120, 0.8);
+    canvas.drawCircle(tip, 20, _fill..color = const Color(0xFFFFE7B0));
+  }
+
+  /// Cairan cyan naik dari dasar; kumparan yang terendam menjadi gelap.
+  void _paintLiquid(Canvas canvas, double level, double clock) {
+    const r = VapeMark.bodyRect;
+    final wave = 22 * math.sin(math.pi * level);
+    final top = r.bottom - (r.height + 30) * level;
+    _liquid
+      ..reset()
+      ..moveTo(r.left, r.bottom);
+    for (var i = 0; i <= 24; i++) {
+      final x = r.left + r.width * i / 24;
+      _liquid.lineTo(x, top + wave * math.sin(x * 0.017 + clock * 11));
+    }
+    _liquid
+      ..lineTo(r.right, r.bottom)
+      ..close();
+    canvas
+      ..save()
+      ..clipPath(VapeMark.bodyPath)
+      ..drawPath(_liquid, _fill..color = VapeMark.body)
+      ..clipPath(_liquid);
+    VapeMark.paintCoil(canvas, VapeMark.ink, pop: _pop);
+    canvas.restore();
+  }
+
+  /// Kata mengembun dari uap: tiap huruf merapat dari bayangan yang menyebar.
+  void _paintWord(Canvas canvas, Size size, double e) {
+    final leaving = _span(e, 0, 0.22);
+    if (scene.clock < 0.8 || leaving >= 1) return;
+    final center = size.center(Offset.zero);
+    final left = center.dx - _wordSize.width / 2;
+    final top = center.dy + splashMarkSide * (VapeMark.bodyRect.bottom / VapeMark.canvas - 0.5) + 22;
+    for (var i = 0; i < _letters.length; i++) {
+      final t = Curves.easeOutCubic.transform(_span(scene.clock, 0.80 + i * 0.02, 0.2));
+      if (t <= 0) continue;
+      final box = _letters[i];
+      final source = Rect.fromLTRB(box.left * _wordScale, 0, box.right * _wordScale,
+          _wordSize.height * _wordScale);
+      final home = box.shift(Offset(left, top - 26 * leaving * (1 + i % 3 * 0.3)));
+      final shown = t * (1 - leaving);
+      final spread = (1 - t) * 5 + leaving * 5;
+      if (spread > 0.2) {
+        _wordPaint.color = Color.fromRGBO(0, 0, 0, 0.13 * math.sin(math.pi * math.min(t, 0.92)) *
+            (1 - leaving) + 0.001);
+        for (var k = 0; k < 4; k++) {
+          final a = k * math.pi / 2 + i;
+          canvas.drawImageRect(
+              _word, source, home.shift(Offset(math.cos(a), math.sin(a)) * spread), _wordPaint);
+        }
+      }
+      _wordPaint.color = Color.fromRGBO(0, 0, 0, shown * shown);
+      canvas.drawImageRect(_word, source, home.shift(Offset(0, (1 - t) * 8)), _wordPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(SplashPainter old) => old.scene != scene;
+}
