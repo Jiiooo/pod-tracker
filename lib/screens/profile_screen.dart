@@ -122,7 +122,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: MaxWidth(
       width: 560,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.xxl),
+        padding: EdgeInsets.fromLTRB(
+            Sp.l, Sp.s, Sp.l, Sp.xxl + MediaQuery.paddingOf(context).bottom),
         children: [
           Center(
             child: ProfileAvatar(

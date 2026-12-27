@@ -89,7 +89,8 @@ class _FirstLoadState extends State<FirstLoad> with SingleTickerProviderStateMix
       physics: card == null
           ? const NeverScrollableScrollPhysics()
           : const ClampingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(Sp.l, Sp.m, Sp.l, Sp.l),
+      padding: EdgeInsets.fromLTRB(
+          Sp.l, Sp.m, Sp.l, Sp.l + MediaQuery.paddingOf(context).bottom),
       children: _blocks(context, card),
     );
     return Column(children: [

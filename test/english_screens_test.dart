@@ -117,8 +117,7 @@ void main() {
               nickname: nickname);
 
       Future<void> tab(WidgetTester tester, IconData icon) async {
-        await tester.tap(find.descendant(
-            of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+        await tester.tap(find.byKey(ValueKey(icon)));
         await settle(tester);
       }
 

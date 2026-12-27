@@ -84,7 +84,8 @@ class StatsView extends StatelessWidget {
     final tileHeight = 64 + MediaQuery.textScalerOf(context).scale(56);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.xxl),
+      padding: EdgeInsets.fromLTRB(
+            Sp.l, Sp.s, Sp.l, Sp.xxl + MediaQuery.paddingOf(context).bottom),
       children: [
         GridView(
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

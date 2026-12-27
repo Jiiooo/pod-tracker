@@ -91,9 +91,7 @@ void main() {
     testWidgets('di Profil berlaku seketika, posisi gulir dan rute tetap',
         (tester) async {
       await AppHarness.pump(tester, const HomeScreen(), lang: AppLanguage.id);
-      await tester.tap(find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.byIcon(Icons.person_rounded)));
+      await tester.tap(find.byKey(const ValueKey(Icons.person_rounded)));
       await settle(tester);
       final list = find
           .descendant(
@@ -167,8 +165,7 @@ void main() {
             Icons.menu_book_rounded,
             Icons.person_rounded,
           ]) {
-            await tester.tap(find.descendant(
-                of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+            await tester.tap(find.byKey(ValueKey(icon)));
             await settle(tester);
           }
           await tester.drag(

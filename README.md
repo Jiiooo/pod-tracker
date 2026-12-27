@@ -36,7 +36,7 @@ A Flutter mobile app for logging and comparing pod setups: device, coil resistan
 
 ## 🎬 Demo
 
-Recorded on an Android emulator: playing with the splash, scrolling and refreshing the tracker, then the Stats and Guide tabs. The recording shows the English UI; the app is also fully available in Indonesian.
+Recorded on an Android emulator: playing with the splash, scrolling and refreshing the tracker, then moving to Stats and sliding along the menu to Guide. The recording shows the English UI; the app is also fully available in Indonesian.
 
 <div align="center"><img src="docs/demo.gif" alt="Demo GIF" width="280"></div>
 
@@ -82,6 +82,7 @@ Recorded on an Android emulator: playing with the splash, scrolling and refreshi
 
 - 👤 **Accounts:** sign in or register with email or Google Sign-In, plus a user profile with a photo (with image cropping).
 - 🔒 **Private photos:** photos are stored in Supabase Storage with Row Level Security, so each user can only access their own folder (via signed URLs).
+- 💧 **Pod menu:** every tab is a small pod. Tap one and it fills with liquid while the last one drains; slide a finger along the menu and the liquid follows. It hides while you scroll down.
 - 🌗 **Light, dark and system themes** with consistent design tokens (colors, spacing).
 - 🌐 **Indonesian and English:** switch on the login screen or in Profile. The change applies at once and is remembered on the device; your own notes and the stored data stay as they are.
 </details>
@@ -127,7 +128,7 @@ flowchart TD
     B -- no --> L[LoginScreen] <--> R[RegisterScreen]
     B -- yes --> C{Profile name set?}
     C -- no --> M[MandatoryProfileScreen]
-    C -- yes --> H[HomeScreen - NavigationBar]
+    C -- yes --> H[HomeScreen - pod tab bar]
     M --> H
     H --> T[Tracker]
     H --> ST[Statistics]

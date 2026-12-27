@@ -199,23 +199,6 @@ class AppTheme {
         showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: Sp.s, vertical: Sp.xs),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: c.surface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: c.accentSoft,
-        elevation: 0,
-        height: 72,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-              size: 24,
-              color: s.contains(WidgetState.selected) ? c.accent : c.textSecondary,
-            )),
-        labelTextStyle: WidgetStateProperty.resolveWith((s) => _s(
-              12,
-              s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-              s.contains(WidgetState.selected) ? c.accent : c.textSecondary,
-            )),
-      ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: c.accent,
         foregroundColor: scheme.onPrimary,

@@ -89,8 +89,8 @@ class MyApp extends StatelessWidget {
         // Gaya bawaan memberi ikon terang pada navigation bar di kedua tema.
         systemNavigationBarIconBrightness:
             theme.brightness == Brightness.dark ? Brightness.light : Brightness.dark,
-        systemNavigationBarColor:
-            theme.navigationBarTheme.backgroundColor ?? theme.scaffoldBackgroundColor,
+        // Sewarna dengan menu bawah, yang menempel di tepi layar.
+        systemNavigationBarColor: theme.colorScheme.surface,
       ),
       child: MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: false),
