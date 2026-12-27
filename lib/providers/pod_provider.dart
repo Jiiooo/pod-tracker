@@ -75,7 +75,10 @@ class PodProvider with ChangeNotifier {
   final String? Function()? _userIdOverride;
 
   List<PodConfig> _configs = [];
-  List<PodConfig> get configs => _configs;
+  List<PodConfig> get configs {
+    _dropForeign();
+    return _configs;
+  }
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -124,10 +127,45 @@ class PodProvider with ChangeNotifier {
   }
 
   bool _pushing = false;
-  bool _syncing = false;
+
+  /// Nomor percobaan sinkron; hasil percobaan lama diabaikan.
+  int _attempt = 0;
+  Future<bool>? _running;
+  String? _runningUid;
+
+  /// Naik setiap logout.
+  int _session = 0;
+
+  /// Akun pemilik [_configs], dan akun yang pernah berhasil sinkron.
+  String? _viewUid;
+  String? _syncedUid;
+
+  /// Akun yang barisnya pernah ada di HP: kosong sesudahnya bukan "belum termuat".
+  String? _seenUid;
+
+  /// True bila akun ini sudah pernah sinkron berhasil (daftar kosong = memang kosong).
+  bool get hasLoaded {
+    final uid = _currentUserId;
+    return uid != null && (_syncedUid == uid || _seenUid == uid);
+  }
+
+  /// Sinkron terakhir gagal seluruhnya.
+  bool get syncFailed => _syncIssue == SyncIssue.failed;
+
+  /// "Coba lagi" di layar gagal: kembali ke tampilan memuat.
+  Future<bool> retry() {
+    _syncIssue = null;
+    return syncData(fresh: true);
+  }
 
   /// Logout: hanya kosongkan memori, data lokal (Hive) tetap aman.
   void clearData() {
+    _attempt++;
+    _session++;
+    _running = null;
+    _isLoading = false;
+    _syncIssue = null;
+    _syncedUid = _seenUid = null;
     _configs = [];
     _selectedTags = {};
     _searchQuery = '';
@@ -136,32 +174,60 @@ class PodProvider with ChangeNotifier {
   }
 
   // --- 1. SINKRONISASI OFFLINE-FIRST ---
-  Future<void> syncData() async {
-    if (_syncing) return;
-    _syncing = true;
+  /// Panggilan otomatis menumpang yang sedang berjalan; [fresh] (dimulai
+  /// pengguna) menggantikannya. True bila berhasil atau sudah digantikan.
+  Future<bool> syncData({bool fresh = false}) {
+    final running = _running;
+    if (!fresh && running != null && _runningUid == _currentUserId) return running;
+    final attempt = ++_attempt;
+    _runningUid = _currentUserId;
+    final future = _sync(attempt);
+    // Bisa sudah selesai tanpa jeda (belum login).
+    if (_isLoading && attempt == _attempt) _running = future;
+    return future;
+  }
+
+  Future<bool> _sync(int attempt) async {
+    final userId = _currentUserId;
+    if (userId == null) {
+      _configs = [];
+      _dirty = true;
+      _running = null;
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    }
+    bool stale() => attempt != _attempt || _currentUserId != userId;
+
     _isLoading = true;
-    notifyListeners();
-
+    var ok = true;
     try {
-      final userId = _currentUserId;
-      if (userId == null) {
-        _configs = [];
-        return;
-      }
-
       _loadLocalData();
       await pushPending();
+      if (stale()) return true;
+
+      // Keadaan lokal SEBELUM select: hanya ini yang boleh ditimpa atau dihapus.
+      final before = {
+        for (final c in _box.values.where((c) => c.userId == userId)) c.id: c
+      };
+      final syncedBefore = {
+        for (final c in before.values)
+          if (c.syncStatus == 'synced') c.id
+      };
 
       final List<dynamic> data =
           await _supabase.from('pod_configs').select().eq('user_id', userId);
 
       final remoteIds = <String>{};
       for (final item in data) {
+        if (stale()) return true;
         try {
           final remote = podConfigFromRow(Map<String, dynamic>.from(item as Map));
           if (remote.id.isEmpty) continue;
           remoteIds.add(remote.id);
           final local = _box.get(remote.id);
+          // Ditambah, diubah, atau dihapus selagi menunggu: jawaban ini basi.
+          if (!identical(local, before[remote.id])) continue;
           if (local != null && local.syncStatus == 'pending') continue;
           await _box.put(remote.id, remote);
         } catch (e) {
@@ -169,33 +235,56 @@ class PodProvider with ChangeNotifier {
         }
       }
 
-      final stale = _box.values
-          .where((c) => c.userId == userId && c.syncStatus == 'synced' && !remoteIds.contains(c.id))
-          .map((c) => c.id)
-          .toList();
-      for (final id in stale) {
-        await _box.delete(id);
+      for (final id in syncedBefore.difference(remoteIds)) {
+        if (stale()) return true;
+        // Diubah selagi menunggu (lalu terkirim lagi): jangan dihapus.
+        final local = _box.get(id);
+        if (identical(local, before[id]) && local?.syncStatus == 'synced') {
+          await _box.delete(id);
+        }
       }
+      if (stale()) return true;
 
-      if (pendingCount == 0) _syncIssue = null;
+      _syncedUid = userId;
+      if (pendingCount == 0) {
+        _syncIssue = null;
+      } else if (_syncIssue == SyncIssue.failed) {
+        // Server terjangkau, hanya unggahan yang masih tertahan.
+        _syncIssue = SyncIssue.partial;
+      }
     } catch (e) {
       debugPrint('Sync Error: $e');
+      if (stale()) return true;
       _syncIssue = SyncIssue.failed;
+      ok = false;
     } finally {
-      _loadLocalData();
-      _syncing = false;
-      _isLoading = false;
-      notifyListeners();
+      // Percobaan lama tidak boleh mematikan penanda muat milik yang baru.
+      if (attempt == _attempt) {
+        _running = null;
+        _isLoading = false;
+        _loadLocalData();
+      }
     }
+    return ok;
   }
 
   void _loadLocalData() {
     final uid = _currentUserId;
+    _viewUid = uid;
     _configs = uid != null
         ? _box.values.where((c) => c.userId == uid && !c.isDeleted).toList()
         : [];
+    if (uid != null && _box.values.any((c) => c.userId == uid)) _seenUid = uid;
     _dirty = true;
     notifyListeners();
+  }
+
+  /// Ganti akun tanpa logout: jangan tampilkan baris akun sebelumnya.
+  void _dropForeign() {
+    if (_viewUid == null || _viewUid == _currentUserId) return;
+    _viewUid = null;
+    _configs = [];
+    _dirty = true;
   }
 
   // --- 2. ANTREAN PUSH ---
@@ -243,6 +332,7 @@ class PodProvider with ChangeNotifier {
     final uid = _currentUserId;
     if (uid == null) return;
     _pushing = true;
+    final session = _session;
     try {
       final pending = _box.values
           .where((c) => c.userId == uid && c.syncStatus == 'pending')
@@ -250,6 +340,7 @@ class PodProvider with ChangeNotifier {
       var failed = false;
 
       for (final live in pending) {
+        if (session != _session || _currentUserId != uid) break;
         final snap = _copyPending(live, deleted: live.isDeleted);
         final c = snap;
         try {
@@ -300,14 +391,12 @@ class PodProvider with ChangeNotifier {
         }
       }
 
-      if (failed) {
-        _syncIssue = SyncIssue.partial;
-      } else {
-        _syncIssue = null;
+      if (session == _session) {
+        _syncIssue = failed ? SyncIssue.partial : null;
       }
     } finally {
       _pushing = false;
-      _loadLocalData();
+      if (session == _session) _loadLocalData();
     }
   }
 
@@ -411,6 +500,7 @@ class PodProvider with ChangeNotifier {
   }
 
   void _refresh() {
+    _dropForeign();
     if (!_dirty) return;
     _dirty = false;
 

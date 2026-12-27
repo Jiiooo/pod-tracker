@@ -7,7 +7,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shimmer/shimmer.dart';
 
 import '../../models/pod_config.dart';
 import '../../providers/pod_provider.dart';
@@ -16,6 +15,8 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
 import '../../utils/photo_storage.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/first_load.dart';
+import '../../widgets/pod_refresh.dart';
 import '../../widgets/share_poster.dart';
 import '../add_config_screen.dart';
 import '../widgets/tag_filter_bar.dart';
@@ -29,16 +30,24 @@ class TrackerView extends StatelessWidget {
   Widget build(BuildContext context) {
     final configs =
         context.select<PodProvider, List<PodConfig>>((p) => p.activeConfigs);
-    final isLoading = context.select<PodProvider, bool>((p) => p.isLoading);
+    final loaded = context.select<PodProvider, bool>((p) => p.hasLoaded);
+    final failed = context.select<PodProvider, bool>((p) => p.syncFailed);
+    // Tidak ada apa pun di HP dan akun ini belum pernah berhasil sinkron.
+    final unknown = !loaded &&
+        context.select<PodProvider, bool>((p) => p.configs.isEmpty);
     final hasPending = context.select<PodProvider, bool>(
         (p) => p.syncError != null || p.pendingCount > 0);
+    final provider = context.read<PodProvider>();
+    if (unknown && !failed) {
+      return FirstLoad(shape: LoadShape.tracker, onRetry: provider.retry);
+    }
 
     final filtering = context.select<PodProvider, bool>(
         (p) => p.searchQuery.isNotEmpty || p.selectedTags.isNotEmpty);
 
     Widget body;
-    if (isLoading && configs.isEmpty) {
-      body = const _ShimmerList();
+    if (unknown) {
+      body = const SyncFailedState();
     } else if (configs.isEmpty && filtering) {
       body = EmptyState(
         key: const ValueKey('no-match'),
@@ -64,13 +73,18 @@ class TrackerView extends StatelessWidget {
       children: [
         const _SearchSortRow(),
         const TagFilterBar(),
-        if (hasPending) const _SyncBanner(),
+        if (hasPending && !unknown) const _SyncBanner(),
         Expanded(
-          child: AnimatedSwitcher(
-            duration: Motion.fast,
-            switchInCurve: Motion.curve,
-            child: KeyedSubtree(
-                key: ValueKey(body.key ?? body.runtimeType), child: body),
+          child: PodRefresh(
+            onRefresh: () => provider.syncData(fresh: true),
+            // Banner sinkron sudah mengatakan hal yang sama.
+            reportsFailure: () => provider.syncError == null,
+            child: AnimatedSwitcher(
+              duration: Motion.fast,
+              switchInCurve: Motion.curve,
+              child: KeyedSubtree(
+                  key: ValueKey(body.key ?? body.runtimeType), child: body),
+            ),
           ),
         ),
       ],
@@ -107,7 +121,7 @@ class _SyncBanner extends StatelessWidget {
         TextButton(
           style: TextButton.styleFrom(
               minimumSize: const Size(48, 48), foregroundColor: t.warning),
-          onPressed: loading ? null : provider.syncData,
+          onPressed: loading ? null : () => provider.syncData(fresh: true),
           child: Text(tr('Coba lagi', 'Retry')),
         ),
       ]),
@@ -186,35 +200,6 @@ class _SearchSortRowState extends State<_SearchSortRow> {
           ),
         ),
       ]),
-    );
-  }
-}
-
-class _ShimmerList extends StatelessWidget {
-  const _ShimmerList();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Semantics(
-      label: tr('Memuat data', 'Loading data'),
-      child: ListView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: 3,
-      padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.l),
-      itemBuilder: (_, _) => Padding(
-        padding: const EdgeInsets.only(bottom: Sp.m),
-        child: Shimmer.fromColors(
-          baseColor: t.surfaceRaised,
-          highlightColor: t.outline,
-          child: Container(
-            height: 260,
-            decoration: BoxDecoration(
-                color: t.surfaceRaised, borderRadius: Rd.cardR),
-          ),
-        ),
-      ),
-      ),
     );
   }
 }

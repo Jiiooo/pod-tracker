@@ -36,7 +36,7 @@ A Flutter mobile app for logging and comparing pod setups: device, coil resistan
 
 ## 🎬 Demo
 
-Recorded on an Android emulator: scrolling the tracker, then the Statistics, Archive and Guide tabs (the UI text is in Indonesian).
+Recorded on an Android emulator: scrolling the tracker, then the Statistics, Archive and Guide tabs. The recording shows the Indonesian UI; the app is also fully available in English.
 
 <div align="center"><img src="docs/demo.gif" alt="Demo GIF" width="280"></div>
 
@@ -72,6 +72,8 @@ Recorded on an Android emulator: scrolling the tracker, then the Statistics, Arc
 <summary><b>☁️ Sync & data</b></summary>
 
 - 📴 **Offline-first with cloud sync:** data is stored in Hive, marked `pending` while offline, and pushed to Supabase once you are back online. Deletions use *tombstones* so they are not lost during sync.
+- 🔄 **Pull to refresh:** pull any tab down from the top and the pod fills up while your data is refreshed.
+- 🐢 **Honest loading states:** on a slow connection the app says so, and after 15 seconds offers a retry that really starts over. Data already on the phone always shows at once.
 - 📤 **CSV import/export:** back up and move your data, with a report of any rows skipped during import.
 </details>
 
@@ -81,6 +83,14 @@ Recorded on an Android emulator: scrolling the tracker, then the Statistics, Arc
 - 👤 **Accounts:** sign in or register with email or Google Sign-In, plus a user profile with a photo (with image cropping).
 - 🔒 **Private photos:** photos are stored in Supabase Storage with Row Level Security, so each user can only access their own folder (via signed URLs).
 - 🌗 **Light, dark and system themes** with consistent design tokens (colors, spacing).
+- 🌐 **Indonesian and English:** switch on the login screen or in Profile. The change applies at once and is remembered on the device; your own notes and the stored data stay as they are.
+</details>
+
+<details>
+<summary><b>💨 Interactive splash</b></summary>
+
+- The coil heats up, the pod fills and vapour rises while the app loads underneath. Swipe to part the vapour, tap to blow a ring, hold to heat a spot; then the logo flies to its place in the app.
+- It takes about two seconds without a touch, and stays only as long as you play with it.
 </details>
 
 <p align="right"><a href="#top">↑ back to top</a></p>
@@ -183,6 +193,9 @@ flutter test
 > [!TIP]
 > Without a signed-in session the app shows the login screen, so use your own Supabase project when running a fork.
 
+> [!NOTE]
+> The Android splash is a hand-written vector (`android/app/src/main/res/drawable/splash_dim.xml`) that matches the first Flutter frame. Do not run `flutter_native_splash`; it would overwrite it.
+
 <p align="right"><a href="#top">↑ back to top</a></p>
 
 ## 🗂️ Project structure
@@ -193,12 +206,14 @@ flutter test
 ```
 lib/
 ├── models/      # PodConfig data model (Hive)
-├── providers/   # State: auth, pods (CRUD + sync), profile, catalog, theme
+├── providers/   # State: auth, pods (CRUD + sync), profile, catalog, theme, language
 ├── screens/     # Login, register, home, add setup, profile, info
 │   ├── views/   # Tracker, statistics, archive
 │   └── widgets/ # Reusable UI components
+├── splash/      # Interactive vapour splash
 ├── theme/       # Design tokens: colors, spacing, theme
-└── utils/       # CSV codec, photo storage
+├── utils/       # Language (tr), CSV codec, photo storage
+└── widgets/     # Shared widgets: loading states, pull to refresh, share poster
 supabase/migrations/  # RLS policies for private photos
 test/                 # Unit and regression tests
 docs/                 # README assets (demo GIF, screenshots)
@@ -210,7 +225,8 @@ docs/                 # README assets (demo GIF, screenshots)
 - [x] Offline-first storage with tombstone-based sync
 - [x] Private photos with Row Level Security
 - [x] CSV import/export, share poster, themes
-- [ ] English localization (UI strings are currently Indonesian)
+- [x] Indonesian and English UI
+- [ ] English guide texts from the server (known entries are translated in the app, new ones show in Indonesian)
 - [ ] Load Supabase URL/key from build-time config instead of `lib/main.dart`
 - [ ] Automatic background re-sync when connectivity returns (sync runs from the app, there is no connectivity listener yet)
 

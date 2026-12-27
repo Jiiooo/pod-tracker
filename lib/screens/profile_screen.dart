@@ -11,6 +11,8 @@ import '../theme/app_spacing.dart';
 import '../theme/app_tokens.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/app_widgets.dart';
+import '../widgets/first_load.dart';
+import '../widgets/pod_refresh.dart';
 import 'login_screen.dart';
 import 'widgets/profile_avatar.dart';
 import 'widgets/profile_sections.dart';
@@ -102,11 +104,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final provider = context.watch<ProfileProvider>();
-    if (provider.isLoading && provider.avatarUrl == null) {
-      return const Center(child: CircularProgressIndicator());
+    // Selagi mengedit, isian tidak pernah diganti tampilan memuat.
+    if (!_isEditing && provider.firstLoad) {
+      return FirstLoad(
+          shape: LoadShape.profile,
+          onRetry: () => provider.loadProfile(fresh: true));
     }
 
-    return MaxWidth(
+    return PodRefresh(
+      enabled: !_isEditing,
+      onRefresh: () async {
+        final pods = context.read<PodProvider>();
+        final results = await Future.wait(
+            [provider.loadProfile(fresh: true), pods.syncData(fresh: true)]);
+        return !results.contains(false);
+      },
+      child: MaxWidth(
       width: 560,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.xxl),
@@ -193,6 +206,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Center(child: LogoutButton(onConfirmed: () => _handleLogout(context))),
           ],
         ],
+      ),
       ),
     );
   }

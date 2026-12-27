@@ -21,6 +21,7 @@ import 'screens/mandatory_profile_screen.dart';
 import 'splash/motion_binding.dart';
 import 'splash/splash_overlay.dart';
 import 'utils/language.dart';
+import 'widgets/first_load.dart';
 
 Future<void> _initLocal() async {
   await Hive.initFlutter();
@@ -145,7 +146,7 @@ class AuthWrapper extends StatelessWidget {
             builder: (context, profile, child) {
 
               // 1. Tunggu provider mengambil data profil dari Supabase
-              if (profile.isLoading && !profile.profileKnown) {
+              if (profile.firstLoad) {
                 return const _LoadingScaffold();
               }
 
@@ -171,6 +172,12 @@ class _LoadingScaffold extends StatelessWidget {
   const _LoadingScaffold();
 
   @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: FirstLoad(
+            shape: LoadShape.profile,
+            onRetry: () => context.read<ProfileProvider>().loadProfile(fresh: true),
+          ),
+        ),
+      );
 }

@@ -19,8 +19,20 @@ class ProfileProvider extends ChangeNotifier {
   String _bio = '';
   String? _avatarUrl;
 
-  bool _isLoading = true;
+  bool _saving = false;
+  int _attempt = 0;
+  Future<bool>? _running;
+  String? _runningUid;
   bool _isUploading = false;
+
+  /// Akun pemilik isian di memori, dan akun yang muat pertamanya sudah selesai.
+  String? _ownerUid;
+  String? _settledUid;
+
+  /// True hanya selagi muat pertama akun ini belum berujung (berhasil atau
+  /// gagal). Menyegarkan dan menyimpan tidak pernah mengganti layar.
+  bool get firstLoad =>
+      _running != null && !_profileKnown && _settledUid != _uid;
 
   /// True when the server answered (profile known), false when offline with
   /// no cached profile. Only a known-empty profile should force the
@@ -52,7 +64,7 @@ class ProfileProvider extends ChangeNotifier {
   String get nickname => _nickname;
   String get bio => _bio;
   String? get avatarUrl => _avatarUrl;
-  bool get isLoading => _isLoading;
+  bool get isLoading => _running != null || _saving;
   bool get isUploading => _isUploading;
 
   /// True hanya bila server mengonfirmasi profil kosong: saat itulah layar
@@ -70,26 +82,61 @@ class ProfileProvider extends ChangeNotifier {
     loadProfile();
   }
 
-  Future<void> loadProfile() async {
-    _isLoading = true;
+  /// Panggilan otomatis menumpang yang sedang berjalan; [fresh] menggantikannya.
+  /// True bila berhasil atau sudah digantikan.
+  Future<bool> loadProfile({bool fresh = false}) {
+    final running = _running;
+    if (!fresh && running != null && _runningUid == _uid) return running;
+    final attempt = ++_attempt;
+    final userId = _runningUid = _uid;
+    if (userId == null) {
+      _running = null;
+      notifyListeners();
+      return Future.value(true);
+    }
+    // Ganti akun tanpa logout: isian akun sebelumnya dibuang.
+    if (_ownerUid != userId) {
+      _ownerUid = userId;
+      _nickname = _bio = '';
+      _avatarUrl = null;
+    }
+    // Tampilkan profil tersimpan dulu, baru segarkan dari server.
+    _profileKnown = _readCache(userId);
+    final future = _load(attempt, userId);
+    _running = future;
     notifyListeners();
-    try {
-      final userId = _uid!;
-      // Show the cached profile immediately, then refresh from the server.
-      _profileKnown = _readCache(userId);
-      final data = await _supabase.from('profiles').select().eq('id', userId).maybeSingle();
+    return future;
+  }
 
-      _nickname = data?['nickname'] ?? '';
-      _bio = data?['bio'] ?? '';
-      _avatarUrl = data?['avatar_url'];
-      _profileKnown = true;
-      _writeCache();
+  Future<bool> _load(int attempt, String userId) async {
+    bool stale() => attempt != _attempt || _uid != userId;
+    var ok = true;
+    try {
+      final data = await _supabase.from('profiles').select().eq('id', userId).maybeSingle();
+      if (!stale()) {
+        _nickname = data?['nickname'] ?? '';
+        _bio = data?['bio'] ?? '';
+        _avatarUrl = data?['avatar_url'];
+        _profileKnown = true;
+        _writeCache();
+      }
     } catch (e) {
       debugPrint('Gagal memuat profil (pakai cache bila ada): $e');
-    } finally {
-      _isLoading = false;
+      ok = stale();
+    }
+    if (attempt == _attempt) {
+      _settledUid = userId;
+      _running = null;
       notifyListeners();
     }
+    return ok;
+  }
+
+  /// Simpan dan unggah menggantikan muat yang sedang berjalan, agar jawaban
+  /// lamanya tidak menimpa hasil baru.
+  void _supersede() {
+    _attempt++;
+    _running = null;
   }
 
   // --- FUNGSI UPLOAD YANG SUDAH DILENGKAPI FITUR CROP ---
@@ -145,6 +192,7 @@ class ProfileProvider extends ChangeNotifier {
         'avatar_url': filePath,
       });
 
+      _supersede();
       _avatarUrl = filePath;
       _writeCache();
 
@@ -166,7 +214,8 @@ class ProfileProvider extends ChangeNotifier {
   }
 
   Future<String?> saveProfile(String newNickname, String newBio) async {
-    _isLoading = true;
+    _supersede();
+    _saving = true;
     notifyListeners();
     try {
       final userId = _supabase.auth.currentUser!.id;
@@ -183,13 +232,14 @@ class ProfileProvider extends ChangeNotifier {
     } catch (e) {
       return e.toString();
     } finally {
-      _isLoading = false;
+      _saving = false;
       notifyListeners();
     }
   }
 
 // 4. Fungsi Keluar Akun (Logout)
   Future<void> logout() async {
+    _supersede();
     await _supabase.auth.signOut();
 
     // --- TAMBAHKAN KODE INI UNTUK "CUCI OTAK" ---
@@ -197,6 +247,7 @@ class ProfileProvider extends ChangeNotifier {
     _bio = '';
     _avatarUrl = null;
     _profileKnown = false;
+    _ownerUid = _settledUid = null;
     notifyListeners(); // Beritahu layar untuk mereset tampilannya
   }
 }

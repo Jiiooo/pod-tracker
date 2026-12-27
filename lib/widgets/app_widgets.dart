@@ -179,10 +179,15 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(Sp.xxxl),
-        child: Column(
+    // Setinggi layar, supaya tarik-untuk-segarkan bisa dimulai di mana saja.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.hasBoundedHeight ? box.maxHeight : 0),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(Sp.xxxl),
+              child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
@@ -216,6 +221,9 @@ class EmptyState extends StatelessWidget {
               ),
             ],
           ],
+        ),
+            ),
+          ),
         ),
       ),
     );
