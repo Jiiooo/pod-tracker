@@ -384,67 +384,143 @@ class SplashPainter extends CustomPainter {
   final _ribbonIndices = Uint16List(SplashPhysics.trailPoints * 2 * 12);
   final _ribbonPaint = Paint();
 
+  // Kerja sementara: nomor titik satu sapuan (urut waktu) dan jarak tempuhnya.
+  final _run = Int32List(SplashPhysics.trailPoints);
+  final _runAt = Float32List(SplashPhysics.trailPoints);
+  final _taken = Uint8List(SplashPhysics.trailPoints);
+  static const _taper = 65.0;
+  int _ribbonVertices = 0, _ribbonCorners = 0;
+
+  /// Warna titik pita terakhir yang disusun: per untai, per sapuan, 3 per titik.
+  @visibleForTesting
+  Int32List get ribbonColors => Int32List.sublistView(_ribbonColors, 0, _ribbonVertices);
+
   void _paintRibbon(Canvas canvas, double global) {
-    final p = scene.physics;
-    const slots = SplashPhysics.trailPoints;
-    final first = math.max(0, p.trailHead - slots);
-    if (global <= 0 || p.trailHead - first < 2) return;
-    var vertex = 0, index = 0;
-    for (final side in const [1.0, -1.0]) {
-      var joined = false;
-      for (var n = first; n < p.trailHead; n++) {
-        final i = n % slots;
-        final age = p.time - p.trailBorn[i];
-        final t = age / SplashPhysics.trailLife;
-        final before = n > first && p.trailFinger[(n - 1) % slots] == p.trailFinger[i];
-        final after = n + 1 < p.trailHead && p.trailFinger[(n + 1) % slots] == p.trailFinger[i];
-        if (t >= 1 || (!before && !after)) {
-          joined = false;
-          continue;
-        }
-        final a = before ? (n - 1) % slots : i, b = after ? (n + 1) % slots : i;
-        var nx = p.trailY[a] - p.trailY[b], ny = p.trailX[b] - p.trailX[a];
-        final length = math.sqrt(nx * nx + ny * ny);
-        if (length > 0) {
-          nx /= length;
-          ny /= length;
-        }
-        // Makin tua makin jauh dari lintasan, berkelok, dan melebar.
-        final curl = side * (4 + 30 * age) +
-            (5 + 18 * age) * math.sin(n * 0.55 + side * 2 + age * 7);
-        final cx = p.trailX[i] + nx * curl, cy = p.trailY[i] + ny * curl - 26 * age * age;
-        final half = 17 + 24 * age + 6 * math.sin(n * 0.9 + side * 3 + age * 5);
-        // Nol tepat di bawah jari, lalu muncul dan menipis; ujungnya meruncing.
-        final alpha = global *
-            0.3 *
-            math.min(1.0, age / 0.09) *
-            (1 - t) *
-            (after || age > 0.1 ? 1 : 0) *
-            (before ? 1 : 0);
-        for (var row = -1; row <= 1; row++) {
-          _ribbonPoints[vertex * 2] = cx + nx * half * row;
-          _ribbonPoints[vertex * 2 + 1] = cy + ny * half * row;
-          _ribbonColors[vertex] = _argb(_fresh, row == 0 ? alpha : 0);
-          vertex++;
-        }
-        if (joined && before) {
-          final at = vertex - 6;
-          for (final corner in const [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4]) {
-            _ribbonIndices[index++] = at + corner;
-          }
-        }
-        joined = true;
-      }
-    }
-    if (index == 0) return;
+    buildRibbon(global);
+    if (_ribbonCorners == 0) return;
     final ribbon = ui.Vertices.raw(
       VertexMode.triangles,
-      Float32List.sublistView(_ribbonPoints, 0, vertex * 2),
-      colors: Int32List.sublistView(_ribbonColors, 0, vertex),
-      indices: Uint16List.sublistView(_ribbonIndices, 0, index),
+      Float32List.sublistView(_ribbonPoints, 0, _ribbonVertices * 2),
+      colors: ribbonColors,
+      indices: Uint16List.sublistView(_ribbonIndices, 0, _ribbonCorners),
     );
     canvas.drawVertices(ribbon, BlendMode.dst, _ribbonPaint);
     ribbon.dispose();
+  }
+
+  /// Menyusun segitiga pita; sapuan dua jari yang berselang-seling tetap utuh.
+  @visibleForTesting
+  void buildRibbon(double global) {
+    final p = scene.physics;
+    const slots = SplashPhysics.trailPoints;
+    _ribbonVertices = _ribbonCorners = 0;
+    if (global <= 0) return;
+    final first = math.max(0, p.trailHead - slots);
+    bool alive(int i) => p.time - p.trailBorn[i] < SplashPhysics.trailLife;
+    for (final side in const [1.0, -1.0]) {
+      _taken.fillRange(0, slots, 0);
+      for (var n = first; n < p.trailHead; n++) {
+        final start = n % slots;
+        if (_taken[start] == 1 || !alive(start)) continue;
+        var length = 0;
+        var total = 0.0;
+        for (var m = n; m < p.trailHead; m++) {
+          final i = m % slots;
+          if (p.trailFinger[i] != p.trailFinger[start] || !alive(i)) continue;
+          _taken[i] = 1;
+          if (length > 0) {
+            final last = _run[length - 1] % slots;
+            final dx = p.trailX[i] - p.trailX[last], dy = p.trailY[i] - p.trailY[last];
+            total += math.sqrt(dx * dx + dy * dy);
+          }
+          _run[length] = m;
+          _runAt[length++] = total;
+        }
+        // Belokan tajam (bolak-balik) memutus pita: tiap arah punya ujung lembut
+        // sendiri, tanpa segitiga terlipat.
+        var from = 0;
+        for (var k = 2; k < length - 2; k++) {
+          if (k - from < 2 || !_turnsBack(k)) continue;
+          _strand(side, from, k, global);
+          from = k + 1;
+        }
+        _strand(side, from, length - 1, global);
+      }
+    }
+  }
+
+  bool _turnsBack(int k) {
+    final p = scene.physics;
+    const slots = SplashPhysics.trailPoints;
+    final a = _run[k - 2] % slots, b = _run[k] % slots, c = _run[k + 2] % slots;
+    final ux = p.trailX[b] - p.trailX[a], uy = p.trailY[b] - p.trailY[a];
+    final vx = p.trailX[c] - p.trailX[b], vy = p.trailY[c] - p.trailY[b];
+    final dot = ux * vx + uy * vy;
+    // Sudut belok di atas sekitar 75 derajat.
+    return dot <= 0 || dot * dot < 0.07 * (ux * ux + uy * uy) * (vx * vx + vy * vy);
+  }
+
+  /// Satu untai dari titik [from]..[to] di [_run]; meruncing ke kedua ujungnya.
+  void _strand(double side, int from, int to, double global) {
+    final p = scene.physics;
+    final begin = _runAt[from], total = _runAt[to] - begin;
+    if (to <= from || total <= 0) return;
+    final taper = math.min(_taper, total / 2);
+    // Sapuan pendek: pitanya nyaris tak terlihat (puff yang bicara), bukan bentuk geometris.
+    final long = math.min(1.0, total / 130);
+    final width = 0.85 + 0.15 * long, body = long * long;
+    var lastX = 0.0, lastY = 0.0;
+    for (var k = from; k <= to; k++) {
+      final n = _run[k], i = n % SplashPhysics.trailPoints;
+      // Arah dirata-rata beberapa titik agar sisi pita berbelok halus.
+      final a = _run[math.max(from, k - 3)] % SplashPhysics.trailPoints;
+      final b = _run[math.min(to, k + 3)] % SplashPhysics.trailPoints;
+      var nx = p.trailY[a] - p.trailY[b], ny = p.trailX[b] - p.trailX[a];
+      final norm = math.sqrt(nx * nx + ny * ny);
+      if (norm > 0.5) {
+        nx /= norm;
+        ny /= norm;
+        // Saat jari berbalik arah, sisi pita jangan ikut terpelintir.
+        if (nx * lastX + ny * lastY < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+      } else {
+        nx = lastX;
+        ny = lastY;
+      }
+      lastX = nx;
+      lastY = ny;
+      final near = (math.min(_runAt[k] - begin, _runAt[to] - _runAt[k]) / taper).clamp(0.0, 1.0);
+      final soft = near * near * (3 - 2 * near);
+      final age = p.time - p.trailBorn[i];
+      final t = age / SplashPhysics.trailLife;
+      // Nomor titik, bukan slot: kelokan tidak melompat saat pool berputar.
+      final phase = n.toDouble();
+      // Makin tua makin jauh dari lintasan, berkelok, dan melebar.
+      final curl = width *
+          (side * (4 + 30 * age) +
+              (5 + 18 * age) * math.sin(phase * 0.55 + side * 2 + age * 7));
+      final cx = p.trailX[i] + nx * curl, cy = p.trailY[i] + ny * curl - 26 * age * age;
+      final half = (17 + 24 * age + 6 * math.sin(phase * 0.9 + side * 3 + age * 5)) *
+          width *
+          (0.2 + 0.8 * soft);
+      // Nol tepat di bawah jari dan di kedua ujung.
+      final alpha = global * 0.3 * body * soft * math.min(1.0, age / 0.09) * (1 - t);
+      final vertex = _ribbonVertices;
+      for (var row = -1; row <= 1; row++) {
+        final v = vertex + row + 1;
+        _ribbonPoints[v * 2] = cx + nx * half * row;
+        _ribbonPoints[v * 2 + 1] = cy + ny * half * row;
+        _ribbonColors[v] = _argb(_fresh, row == 0 ? alpha : 0);
+      }
+      if (k > from) {
+        for (final corner in const [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4]) {
+          _ribbonIndices[_ribbonCorners++] = vertex - 3 + corner;
+        }
+      }
+      _ribbonVertices += 3;
+    }
   }
 
   /// Cahaya amber di bawah jari yang menahan.

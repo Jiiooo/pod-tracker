@@ -248,6 +248,114 @@ void main() {
     expect(moved.eddies, isEmpty);
   });
 
+  group('pita uap jari', () {
+    late SplashScene scene;
+    late SplashPainter painter;
+    setUp(() {
+      scene = SplashScene();
+      painter = SplashPainter(scene, onError: () => fail('paint'));
+    });
+    tearDown(() {
+      painter.dispose();
+      scene.dispose();
+    });
+
+    /// Seret lewat [stops], satu kejadian tiap [every] dp dan 8 ms.
+    void swipe(List<Offset> stops, {int id = 1, double every = 7}) {
+      final p = scene.physics..down(id, stops.first);
+      for (var s = 1; s < stops.length; s++) {
+        final steps = ((stops[s] - stops[s - 1]).distance / every).ceil();
+        for (var k = 1; k <= steps; k++) {
+          p
+            ..step(0.008)
+            ..move(id, Offset.lerp(stops[s - 1], stops[s], k / steps)!);
+        }
+      }
+      p.up(id);
+    }
+
+    void wait(double seconds) {
+      for (var t = 0.0; t < seconds; t += 0.02) {
+        scene.physics.step(0.02);
+      }
+    }
+
+    /// Alpha baris tengah untai pertama.
+    List<int> centres() {
+      painter.buildRibbon(1);
+      final colors = painter.ribbonColors;
+      return [for (var v = 1; v < colors.length ~/ 2; v += 3) (colors[v] >> 24) & 0xFF];
+    }
+
+    /// Kedua ujung nol, naik dan turun bertahap.
+    void expectSoft(List<int> alpha) {
+      final peak = alpha.reduce(math.max);
+      expect(peak, greaterThan(8));
+      expect(alpha.first, 0);
+      expect(alpha.last, 0);
+      for (var i = 1; i < alpha.length; i++) {
+        expect((alpha[i] - alpha[i - 1]).abs(), lessThan(peak * 0.6), reason: '$i: $alpha');
+      }
+      expect(alpha[1], lessThan(peak * 0.35), reason: '$alpha');
+      expect(alpha[alpha.length - 2], lessThan(peak * 0.35), reason: '$alpha');
+    }
+
+    test('sapuan selesai: alpha nol di ujung dan naik bertahap', () {
+      swipe(const [Offset(40, 600), Offset(300, 560)]);
+      wait(0.2);
+      expectSoft(centres());
+    });
+
+    test('tetap lembut saat titik lama tertimpa dan kedaluwarsa', () {
+      swipe(const [Offset(20, 600), Offset(340, 600), Offset(20, 660), Offset(340, 660),
+          Offset(20, 720)], every: 11);
+      expect(scene.physics.trailHead, greaterThan(SplashPhysics.trailPoints));
+      wait(0.1);
+      expectSoft(centres());
+      final before = centres().length;
+      wait(0.6);
+      expect(centres().length, lessThan(before));
+      expectSoft(centres());
+    });
+
+    test('bolak-balik: titik balik ikut meruncing, bukan terlipat', () {
+      swipe(const [Offset(40, 600), Offset(300, 600), Offset(40, 610)]);
+      wait(0.1);
+      final alpha = centres();
+      expectSoft(alpha);
+      final turn = alpha.sublist(alpha.length ~/ 2 - 3, alpha.length ~/ 2 + 3);
+      expect(turn.reduce(math.min), 0, reason: '$alpha');
+    });
+
+    test('jari lambat dan sapuan pendek juga meruncing', () {
+      swipe(const [Offset(60, 600), Offset(200, 600)], every: 2);
+      wait(0.1);
+      expectSoft(centres());
+      wait(1.1);
+      swipe(const [Offset(60, 600), Offset(100, 600)]);
+      wait(0.1);
+      final alpha = centres();
+      expect((alpha.first, alpha.last), (0, 0));
+      expect(alpha.reduce(math.max), greaterThan(2));
+    });
+
+    test('dua jari bersamaan: tiap sapuan tetap satu pita', () {
+      final p = scene.physics
+        ..down(1, const Offset(40, 560))
+        ..down(2, const Offset(40, 660));
+      for (var k = 1; k <= 20; k++) {
+        p
+          ..step(0.008)
+          ..move(1, Offset(40 + 10.0 * k, 560))
+          ..move(2, Offset(40 + 10.0 * k, 660));
+      }
+      wait(0.2);
+      painter.buildRibbon(1);
+      // 2 untai x 2 sapuan x 21 titik x 3 baris.
+      expect(painter.ribbonColors.length, 252);
+    });
+  });
+
   testWidgets('ketukan: satu cincin dan satu getar; pod: kumparan menyala dan satu getar',
       (tester) async {
     await pumpSplash(tester, blank);
