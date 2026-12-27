@@ -19,6 +19,8 @@ import '../../widgets/app_widgets.dart';
 import '../../widgets/share_poster.dart';
 import '../add_config_screen.dart';
 import '../widgets/tag_filter_bar.dart';
+import '../../utils/display_names.dart';
+import '../../utils/language.dart';
 
 class TrackerView extends StatelessWidget {
   const TrackerView({super.key});
@@ -38,19 +40,19 @@ class TrackerView extends StatelessWidget {
     if (isLoading && configs.isEmpty) {
       body = const _ShimmerList();
     } else if (configs.isEmpty && filtering) {
-      body = const EmptyState(
-        key: ValueKey('no-match'),
+      body = EmptyState(
+        key: const ValueKey('no-match'),
         icon: Icons.search_off_rounded,
-        title: 'Tidak ada yang cocok',
-        message: 'Ubah kata pencarian atau pilih "Semua" pada filter rasa.',
+        title: tr('Tidak ada yang cocok', 'Nothing matches'),
+        message: tr('Ubah kata pencarian atau pilih "Semua" pada filter rasa.', 'Change your search or pick "All" in the flavor filter.'),
       );
     } else if (configs.isEmpty) {
       body = EmptyState(
         key: const ValueKey('empty'),
         icon: Icons.water_drop_outlined,
-        title: 'Belum ada pod',
-        message: 'Catat setup pertamamu untuk mulai melacak rasa dan biaya.',
-        actionLabel: 'Tambah pod',
+        title: tr('Belum ada pod', 'No pods yet'),
+        message: tr('Catat setup pertamamu untuk mulai melacak rasa dan biaya.', 'Log your first setup to start tracking flavor and cost.'),
+        actionLabel: tr('Tambah pod', 'Add pod'),
         onAction: () => Navigator.push(context,
             MaterialPageRoute(builder: (_) => const AddConfigScreen())),
       );
@@ -84,7 +86,9 @@ class _SyncBanner extends StatelessWidget {
     final t = context.tokens;
     final provider = context.read<PodProvider>();
     final msg = context.select<PodProvider, String>((p) =>
-        p.syncError ?? '${p.pendingCount} perubahan belum tersinkron');
+        p.syncError ??
+        tr('${p.pendingCount} perubahan belum tersinkron',
+            '${plural(p.pendingCount, 'change')} not synced'));
     final loading = context.select<PodProvider, bool>((p) => p.isLoading);
     return Container(
       margin: const EdgeInsets.fromLTRB(Sp.l, Sp.xs, Sp.l, Sp.s),
@@ -104,7 +108,7 @@ class _SyncBanner extends StatelessWidget {
           style: TextButton.styleFrom(
               minimumSize: const Size(48, 48), foregroundColor: t.warning),
           onPressed: loading ? null : provider.syncData,
-          child: const Text('Coba lagi'),
+          child: Text(tr('Coba lagi', 'Retry')),
         ),
       ]),
     );
@@ -143,12 +147,12 @@ class _SearchSortRowState extends State<_SearchSortRow> {
               onChanged: provider.setSearchQuery,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Cari liquid atau device',
+                hintText: tr('Cari liquid atau device', 'Search liquid or device'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: value.text.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Hapus pencarian',
+                        tooltip: tr('Hapus pencarian', 'Clear search'),
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () {
                           _controller.clear();
@@ -162,15 +166,15 @@ class _SearchSortRowState extends State<_SearchSortRow> {
         ),
         const SizedBox(width: Sp.s),
         PopupMenuButton<String>(
-          tooltip: 'Urutkan',
+          tooltip: tr('Urutkan', 'Sort'),
           initialValue: sort,
           onSelected: provider.setSortBy,
           shape: RoundedRectangleBorder(borderRadius: Rd.fieldR),
           position: PopupMenuPosition.under,
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'date', child: Text('Terbaru')),
-            PopupMenuItem(value: 'rating', child: Text('Rating tertinggi')),
-            PopupMenuItem(value: 'price', child: Text('Harga termurah')),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'date', child: Text(tr('Terbaru', 'Newest'))),
+            PopupMenuItem(value: 'rating', child: Text(tr('Rating tertinggi', 'Highest rating'))),
+            PopupMenuItem(value: 'price', child: Text(tr('Harga termurah', 'Lowest price'))),
           ],
           child: Container(
             width: 52,
@@ -193,7 +197,7 @@ class _ShimmerList extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Semantics(
-      label: 'Memuat data',
+      label: tr('Memuat data', 'Loading data'),
       child: ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
       itemCount: 3,
@@ -242,10 +246,11 @@ class PodCard extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('"${config.liquidName}" disimpan ke Arsip'),
+        content: Text(tr('"${config.liquidName}" disimpan ke Arsip',
+            '"${config.liquidName}" moved to Archive')),
         persist: false,
         action: SnackBarAction(
-          label: 'Urungkan',
+          label: tr('Urungkan', 'Undo'),
           onPressed: () => provider.restoreConfig(config.id),
         ),
       ));
@@ -256,7 +261,7 @@ class PodCard extends StatelessWidget {
     HapticFeedback.heavyImpact();
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
-        const SnackBar(content: Text('Menyiapkan poster setup...')));
+        SnackBar(content: Text(tr('Menyiapkan poster setup...', 'Preparing setup poster...'))));
     try {
       final bytes = await ScreenshotController().captureFromWidget(
         SharePoster(config: config),
@@ -268,9 +273,11 @@ class PodCard extends StatelessWidget {
       await file.writeAsBytes(bytes);
       await SharePlus.instance.share(ShareParams(
           files: [XFile(file.path)],
-          text: 'Cek racikan andalanku untuk ${config.liquidName}!'));
+          text: tr('Cek racikan andalanku untuk ${config.liquidName}!',
+              'My go-to setup for ${config.liquidName}!')));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Gagal membuat poster: $e')));
+      messenger.showSnackBar(SnackBar(
+          content: Text(tr('Gagal membuat poster: $e', "Couldn't create the poster: $e"))));
     }
   }
 
@@ -291,7 +298,7 @@ class PodCard extends StatelessWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(Icons.archive_rounded, color: scheme.surface, size: 28),
           const SizedBox(height: Sp.xs),
-          Text('Arsip',
+          Text(tr('Arsip', 'Archive'),
               style: context.text.labelLarge?.copyWith(color: scheme.surface)),
         ]),
       ),
@@ -299,7 +306,7 @@ class PodCard extends StatelessWidget {
       child: Semantics(
         // Alternatif geser untuk pembaca layar.
         customSemanticsActions: {
-          const CustomSemanticsAction(label: 'Arsipkan'): () =>
+          CustomSemanticsAction(label: tr('Arsipkan', 'Archive')): () =>
               _archive(context),
         },
         child: PressScale(
@@ -321,7 +328,8 @@ class PodCard extends StatelessWidget {
                   button: config.imagePath != null,
                   label: config.imagePath == null
                       ? null
-                      : 'Lihat foto ${config.liquidName}',
+                      : tr('Lihat foto ${config.liquidName}',
+                          'View photo of ${config.liquidName}'),
                   child: GestureDetector(
                   onTap: config.imagePath == null
                       ? null
@@ -364,7 +372,7 @@ class PodCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: context.text.titleMedium),
                             const SizedBox(height: 2),
-                            Text(config.deviceName,
+                            Text(deviceLabel(config.deviceName),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: context.text.bodySmall
@@ -373,7 +381,7 @@ class PodCard extends StatelessWidget {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Bagikan setup',
+                        tooltip: tr('Bagikan setup', 'Share setup'),
                         icon: const Icon(Icons.ios_share_rounded, size: 20),
                         color: t.textSecondary,
                         onPressed: () => _share(context),
@@ -386,7 +394,7 @@ class PodCard extends StatelessWidget {
                         StatPill('${config.resistance} Ω'),
                         StatPill('${config.optimalWattage} W'),
                         if (config.airflowLevel.isNotEmpty)
-                          StatPill(config.airflowLevel,
+                          StatPill(airflowName(config.airflowLevel),
                               icon: Icons.air_rounded),
                       ]),
                     ),

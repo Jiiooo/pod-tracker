@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
+import '../utils/language.dart';
 import '../../utils/ui_helpers.dart';
 import '../../widgets/auth_scaffold.dart';
 import 'widgets/profile_avatar.dart';
@@ -36,7 +37,7 @@ class _MandatoryProfileScreenState extends State<MandatoryProfileScreen> {
     HapticFeedback.lightImpact();
     final error = await p.uploadAvatar();
     if (error != null && mounted) {
-      _popup('Gagal upload', error, Icons.error_outline_rounded,
+      _popup(tr('Gagal mengunggah', 'Upload failed'), error, Icons.error_outline_rounded,
           context.tokens.danger);
     }
   }
@@ -45,14 +46,14 @@ class _MandatoryProfileScreenState extends State<MandatoryProfileScreen> {
     final t = context.tokens;
     if (_nicknameController.text.trim().isEmpty ||
         _bioController.text.trim().isEmpty) {
-      _popup('Form tidak lengkap', 'Nama panggilan dan deskripsi wajib diisi ya.',
+      _popup(tr('Form tidak lengkap', 'Missing details'), tr('Nama panggilan dan deskripsi wajib diisi ya.', 'Add a nickname and a short bio.'),
           Icons.warning_amber_rounded, t.warning);
       return;
     }
     final error = await p.saveProfile(
         _nicknameController.text.trim(), _bioController.text.trim());
     if (error != null && mounted) {
-      _popup('Gagal menyimpan', error, Icons.error_outline_rounded, t.danger);
+      _popup(tr('Gagal menyimpan', "Couldn't save"), error, Icons.error_outline_rounded, t.danger);
     }
     // Jika sukses, AuthWrapper mendeteksi nama terisi dan membuka HomeScreen.
   }
@@ -66,8 +67,8 @@ class _MandatoryProfileScreenState extends State<MandatoryProfileScreen> {
       canPop: false,
       child: AuthScaffold(
         showLogo: false,
-        title: 'Selamat datang!',
-        subtitle: 'Lengkapi profilmu sebelum memulai.',
+        title: tr('Selamat datang!', 'Welcome'),
+        subtitle: tr('Lengkapi profilmu sebelum memulai.', 'Complete your profile before you start.'),
         children: [
           Center(
             child: ProfileAvatar(
@@ -79,23 +80,23 @@ class _MandatoryProfileScreenState extends State<MandatoryProfileScreen> {
           ),
           const SizedBox(height: Sp.s),
           Center(
-              child: Text('Foto profil (opsional)',
+              child: Text(tr('Foto profil (opsional)', 'Profile photo (optional)'),
                   style: context.text.bodySmall)),
           const SizedBox(height: Sp.xxl),
           TextField(
             controller: _nicknameController,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-                labelText: 'Nama panggilan (wajib)',
-                prefixIcon: Icon(Icons.badge_rounded)),
+            decoration: InputDecoration(
+                labelText: tr('Nama panggilan (wajib)', 'Nickname (required)'),
+                prefixIcon: const Icon(Icons.badge_rounded)),
           ),
           const SizedBox(height: Sp.m),
           TextField(
             controller: _bioController,
             maxLines: 3,
-            decoration: const InputDecoration(
-                labelText: 'Deskripsi singkat (wajib)',
-                prefixIcon: Icon(Icons.description_rounded)),
+            decoration: InputDecoration(
+                labelText: tr('Deskripsi singkat (wajib)', 'Short bio (required)'),
+                prefixIcon: const Icon(Icons.description_rounded)),
           ),
           const SizedBox(height: Sp.xxl),
           FilledButton(
@@ -106,7 +107,7 @@ class _MandatoryProfileScreenState extends State<MandatoryProfileScreen> {
                     height: 22,
                     child: CircularProgressIndicator(
                         strokeWidth: 2.5, color: context.tokens.textSecondary))
-                : const Text('Simpan & mulai'),
+                : Text(tr('Simpan & mulai', 'Save and start')),
           ),
         ],
       ),

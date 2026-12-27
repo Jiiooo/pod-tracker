@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
+import '../../utils/language.dart';
 import '../../utils/photo_storage.dart';
 
 /// Avatar profil 88px dengan tombol kamera saat mode edit.
@@ -35,7 +36,9 @@ class ProfileAvatar extends StatelessWidget {
         children: [
           Semantics(
             button: avatarUrl != null,
-            label: avatarUrl == null ? 'Belum ada foto profil' : 'Lihat foto profil',
+            label: avatarUrl == null
+                ? tr('Belum ada foto profil', 'No profile photo yet')
+                : tr('Lihat foto profil', 'View profile photo'),
             child: GestureDetector(
             onTap: avatarUrl == null
                 ? null
@@ -79,7 +82,7 @@ class ProfileAvatar extends StatelessWidget {
               right: 0,
               child: Semantics(
                 button: true,
-                label: 'Ganti foto profil',
+                label: tr('Ganti foto profil', 'Change profile photo'),
                 child: InkResponse(
                   onTap: isUploading ? null : onUpload,
                   radius: 24,

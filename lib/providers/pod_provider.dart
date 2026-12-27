@@ -9,6 +9,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../utils/language.dart';
+
+/// Alasan sinkron gagal; teksnya dibuat saat dibaca agar mengikuti bahasa.
+enum SyncIssue { failed, partial }
 
 /// Setup terbaik untuk sebuah liquid (rating rasa tertinggi).
 class BestSetup {
@@ -103,8 +107,15 @@ class PodProvider with ChangeNotifier {
     if (autoSync) syncData(); // Panggil fungsi publik
   }
 
-  String? _syncError;
-  String? get syncError => _syncError;
+  SyncIssue? _syncIssue;
+  String? get syncError => switch (_syncIssue) {
+        null => null,
+        SyncIssue.failed => tr('Gagal sinkronisasi. Data tersimpan di perangkat.',
+            "Sync failed. Your data is saved on this device."),
+        SyncIssue.partial => tr(
+            'Sebagian data belum terkirim ke cloud. Coba lagi nanti.',
+            "Some data hasn't reached the cloud yet. Try again later."),
+      };
 
   int get pendingCount {
     final uid = _currentUserId;
@@ -166,10 +177,10 @@ class PodProvider with ChangeNotifier {
         await _box.delete(id);
       }
 
-      if (pendingCount == 0) _syncError = null;
+      if (pendingCount == 0) _syncIssue = null;
     } catch (e) {
       debugPrint('Sync Error: $e');
-      _syncError = 'Gagal sinkronisasi. Data tersimpan di perangkat.';
+      _syncIssue = SyncIssue.failed;
     } finally {
       _loadLocalData();
       _syncing = false;
@@ -290,9 +301,9 @@ class PodProvider with ChangeNotifier {
       }
 
       if (failed) {
-        _syncError = 'Sebagian data belum terkirim ke cloud. Coba lagi nanti.';
+        _syncIssue = SyncIssue.partial;
       } else {
-        _syncError = null;
+        _syncIssue = null;
       }
     } finally {
       _pushing = false;
@@ -481,7 +492,7 @@ class PodProvider with ChangeNotifier {
       final path = '${directory.path}/Backup_Tracker_Pod.csv';
       await File(path).writeAsString(csvData);
 
-      await SharePlus.instance.share(ShareParams(files: [XFile(path)], text: 'Backup Data Pod Tracker'));
+      await SharePlus.instance.share(ShareParams(files: [XFile(path)], text: tr('Cadangan data Pod Tracker', 'Pod Tracker data backup')));
     } catch (e) {
       debugPrint('CSV Error: $e');
       rethrow;
@@ -491,7 +502,7 @@ class PodProvider with ChangeNotifier {
   /// Pilih file CSV lalu buat record BARU dari isinya. Null jika dibatalkan.
   Future<CsvImportResult?> importFromCSV() async {
     final uid = _currentUserId;
-    if (uid == null) throw StateError('Sesi terputus. Silakan login ulang.');
+    if (uid == null) throw StateError(tr('Sesi terputus. Silakan masuk lagi.', 'Your session ended. Sign in again.'));
 
     final picked = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -501,7 +512,7 @@ class PodProvider with ChangeNotifier {
     if (picked == null || picked.files.isEmpty) return null;
     final f = picked.files.single;
     final bytes = f.bytes ?? (f.path != null ? await File(f.path!).readAsBytes() : null);
-    if (bytes == null) throw StateError('File tidak bisa dibaca.');
+    if (bytes == null) throw StateError(tr('File tidak bisa dibaca.', "The file couldn't be read."));
 
     final stamp = DateTime.now().toString();
     final result = parsePodCsv(

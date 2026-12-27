@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,6 +8,7 @@ import 'theme/app_theme.dart';
 
 import 'models/pod_config.dart';
 
+import 'providers/language_provider.dart';
 import 'providers/pod_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/profile_provider.dart';
@@ -18,6 +20,7 @@ import 'screens/login_screen.dart';
 import 'screens/mandatory_profile_screen.dart';
 import 'splash/motion_binding.dart';
 import 'splash/splash_overlay.dart';
+import 'utils/language.dart';
 
 Future<void> _initLocal() async {
   await Hive.initFlutter();
@@ -42,9 +45,13 @@ void main() async {
     ),
   ]);
 
+  // Bahasa dibaca sebelum frame pertama.
+  final language = LanguageProvider();
+
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: language),
         ChangeNotifierProvider(create: (context) => AuthProvider()),
         ChangeNotifierProvider(create: (context) => PodProvider()),
         ChangeNotifierProvider(create: (context) => ThemeProvider()),
@@ -60,7 +67,13 @@ void main() async {
 // KELAS UTAMA APLIKASI (MY APP)
 // ==========================================
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({Key? key})
+      : this.withHome(key: key, home: const SplashOverlay(child: AuthWrapper()));
+
+  /// Hanya untuk pengujian: mengganti layar pertama.
+  const MyApp.withHome({super.key, required this.home});
+
+  final Widget home;
 
   /// Bingkai semua layar. Ikon status dan navigation bar mengikuti tema, dan
   /// widget tidak boleh memotong animasi (keputusan pengguna, lihat AppBinding).
@@ -88,16 +101,22 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mode = context.select<ThemeProvider, ThemeMode>((t) => t.themeMode);
-    return MaterialApp(
-      title: 'Pod Tracker',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: mode,
-      builder: frame,
-      // Splash hanya saat proses dimulai: masuk dan keluar akun mendorong
-      // AuthWrapper / LoginScreen sendiri.
-      home: const SplashOverlay(child: AuthWrapper()),
+    return LanguageRebuild(
+      builder: (_) => MaterialApp(
+        title: 'Pod Tracker',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: mode,
+        builder: frame,
+        // en_GB: urutan hari-bulan dan minggu mulai Senin, seperti Indonesia.
+        locale: isEnglish ? const Locale('en', 'GB') : const Locale('id', 'ID'),
+        supportedLocales: const [Locale('id', 'ID'), Locale('en', 'GB')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        // Splash hanya saat proses dimulai: masuk dan keluar akun mendorong
+        // AuthWrapper / LoginScreen sendiri.
+        home: home,
+      ),
     );
   }
 }

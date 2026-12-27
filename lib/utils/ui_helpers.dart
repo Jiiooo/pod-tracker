@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_spacing.dart';
 import '../theme/app_tokens.dart';
+import 'language.dart';
 
 /// Dialog konfirmasi singkat (ikon + pesan) yang menutup sendiri.
 /// Future selesai setelah dialog tertutup; pemanggil tidak perlu pop dialog.
@@ -77,7 +78,7 @@ String friendlyError(Object error) {
     'Failed host lookup',
   ];
   return offline.any(text.contains)
-      ? 'Tidak ada koneksi internet. Coba lagi setelah tersambung.'
+      ? tr('Tidak ada koneksi internet. Coba lagi setelah tersambung.', "No internet connection. Try again once you're connected.")
       : text;
 }
 
@@ -100,7 +101,7 @@ Future<void> showMessageDialog(
       content: Text(friendlyError(message)),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Mengerti')),
+            onPressed: () => Navigator.pop(ctx), child: Text(tr('Mengerti', 'Got it'))),
       ],
     ),
   );

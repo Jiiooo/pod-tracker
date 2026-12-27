@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
+import '../../utils/language.dart';
 import '../../utils/photo_storage.dart';
 
 class _DashedBorderPainter extends CustomPainter {
@@ -49,7 +50,9 @@ class ImagePickerCard extends StatelessWidget {
     final has = imagePath != null;
     return Semantics(
       button: true,
-      label: has ? 'Ubah foto liquid' : 'Tambah foto liquid',
+      label: has
+          ? tr('Ubah foto liquid', 'Change liquid photo')
+          : tr('Tambah foto liquid', 'Add liquid photo'),
       child: AspectRatio(
         aspectRatio: 16 / 10,
         child: ClipRRect(
@@ -89,10 +92,10 @@ class ImagePickerCard extends StatelessWidget {
                                   color: context.scheme.primary),
                             ),
                             const SizedBox(height: Sp.m),
-                            Text('Tambah foto liquid',
+                            Text(tr('Tambah foto liquid', 'Add liquid photo'),
                                 style: context.text.labelLarge),
                             const SizedBox(height: 2),
-                            Text('Opsional', style: context.text.bodySmall),
+                            Text(tr('Opsional', 'Optional'), style: context.text.bodySmall),
                           ],
                         ),
                       ),
@@ -121,7 +124,7 @@ void showImageSourceSheet({
         children: [
           ListTile(
             leading: const Icon(Icons.camera_alt_outlined),
-            title: const Text('Ambil dari kamera'),
+            title: Text(tr('Ambil dari kamera', 'Take a photo')),
             onTap: () {
               Navigator.pop(ctx);
               onCamera();
@@ -129,7 +132,7 @@ void showImageSourceSheet({
           ),
           ListTile(
             leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Pilih dari galeri'),
+            title: Text(tr('Pilih dari galeri', 'Choose from gallery')),
             onTap: () {
               Navigator.pop(ctx);
               onGallery();
@@ -138,7 +141,7 @@ void showImageSourceSheet({
           if (hasImage)
             ListTile(
               leading: Icon(Icons.delete_outline_rounded, color: ctx.tokens.danger),
-              title: Text('Hapus foto', style: TextStyle(color: ctx.tokens.danger)),
+              title: Text(tr('Hapus foto', 'Remove photo'), style: TextStyle(color: ctx.tokens.danger)),
               onTap: () {
                 Navigator.pop(ctx);
                 onRemove();

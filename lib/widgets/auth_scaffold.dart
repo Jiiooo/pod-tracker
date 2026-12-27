@@ -43,6 +43,9 @@ class AuthScaffold extends StatelessWidget {
   final Widget? leading;
   final bool showLogo;
 
+  /// Kontrol kecil di kanan atas, di luar area gulir.
+  final Widget? topAction;
+
   const AuthScaffold({
     super.key,
     required this.title,
@@ -50,6 +53,7 @@ class AuthScaffold extends StatelessWidget {
     required this.children,
     this.leading,
     this.showLogo = true,
+    this.topAction,
   });
 
   @override
@@ -60,33 +64,59 @@ class AuthScaffold extends StatelessWidget {
           ? null
           : AppBar(automaticallyImplyLeading: false, leading: leading),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(
-                horizontal: Sp.xxl, vertical: Sp.xxxl),
-            child: MaxWidth(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (showLogo)
-                    const Center(child: BrandLogo()),
-                  if (showLogo) const SizedBox(height: Sp.xl),
-                  Text(title,
-                      textAlign: TextAlign.center,
-                      style: context.text.displayMedium),
-                  const SizedBox(height: Sp.s),
-                  Text(subtitle,
-                      textAlign: TextAlign.center,
-                      style: context.text.bodyMedium
-                          ?.copyWith(color: t.textSecondary)),
-                  const SizedBox(height: Sp.xxxl),
-                  ...children,
-                ],
+        child: Column(
+          children: [
+            if (topAction != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Sp.s,
+                    vertical: Sp.xs,
+                  ),
+                  child: topAction,
+                ),
+              ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(
+                    Sp.xxl,
+                    topAction == null ? Sp.xxxl : Sp.s,
+                    Sp.xxl,
+                    Sp.xxxl,
+                  ),
+                  child: MaxWidth(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (showLogo) const Center(child: BrandLogo()),
+                        if (showLogo) const SizedBox(height: Sp.xl),
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: context.text.displayMedium,
+                        ),
+                        const SizedBox(height: Sp.s),
+                        Text(
+                          subtitle,
+                          textAlign: TextAlign.center,
+                          style: context.text.bodyMedium?.copyWith(
+                            color: t.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: Sp.xxxl),
+                        ...children,
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

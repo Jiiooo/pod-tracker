@@ -6,6 +6,8 @@ import '../providers/catalog_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_widgets.dart';
+import '../utils/display_names.dart';
+import '../utils/language.dart';
 
 class InfoScreen extends StatelessWidget {
   const InfoScreen({super.key});
@@ -18,15 +20,16 @@ class InfoScreen extends StatelessWidget {
         .select<CatalogProvider, List<LiquidCategory>>((p) => p.catalogs);
 
     if (isLoading) {
-      return const Center(
-          child: CircularProgressIndicator(semanticsLabel: 'Memuat panduan'));
+      return Center(
+          child: CircularProgressIndicator(
+              semanticsLabel: tr('Memuat panduan', 'Loading guide')));
     }
     if (catalogs.isEmpty) {
       return EmptyState(
         icon: Icons.menu_book_outlined,
-        title: 'Panduan belum tersedia',
-        message: 'Gagal memuat katalog panduan. Periksa koneksimu lalu coba lagi.',
-        actionLabel: 'Coba lagi',
+        title: tr('Panduan belum tersedia', 'Guide unavailable'),
+        message: tr('Gagal memuat katalog panduan. Periksa koneksimu lalu coba lagi.', "Couldn't load the guide. Check your connection and try again."),
+        actionLabel: tr('Coba lagi', 'Retry'),
         actionIcon: Icons.refresh_rounded,
         onAction: context.read<CatalogProvider>().fetchCatalogs,
       );
@@ -42,7 +45,7 @@ class InfoScreen extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(bottom: Sp.l),
               child: Text(
-                'Katalog setingan liquid & device. Ketuk kategori untuk melihat rekomendasi tiap device.',
+                tr('Katalog setingan liquid & device. Ketuk kategori untuk melihat rekomendasi tiap device.', 'Setup guide for liquids and devices. Tap a category to see what to use on each device.'),
                 style: context.text.bodyMedium
                     ?.copyWith(color: context.tokens.textSecondary),
               ),
@@ -89,7 +92,7 @@ class _CategoryCard extends StatelessWidget {
           title: Text(category.title, style: context.text.titleSmall),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Text('${category.nicotine} • ${category.subtitle}',
+            child: Text('${category.nicotine} • ${guideText(category.subtitle)}',
                 style: context.text.bodySmall),
           ),
           children: [
@@ -122,7 +125,7 @@ class _SetupTile extends StatelessWidget {
           collapsedShape: const Border(),
           tilePadding: const EdgeInsets.symmetric(horizontal: Sp.l),
           childrenPadding: const EdgeInsets.fromLTRB(Sp.l, 0, Sp.l, Sp.l),
-          title: Text(setup.deviceName, style: context.text.titleSmall),
+          title: Text(deviceLabel(setup.deviceName), style: context.text.titleSmall),
           children: [
             for (final spec in setup.specs)
               Padding(
@@ -135,7 +138,7 @@ class _SetupTile extends StatelessWidget {
                       child: CircleAvatar(
                           radius: 3, backgroundColor: context.scheme.primary),
                     ),
-                    Expanded(child: Text(spec, style: context.text.bodyMedium)),
+                    Expanded(child: Text(guideText(spec), style: context.text.bodyMedium)),
                   ],
                 ),
               ),

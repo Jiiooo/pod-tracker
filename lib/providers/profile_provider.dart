@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart'; // <-- Import package cropper
 import '../utils/photo_storage.dart';
+import '../utils/language.dart';
 
 class ProfileProvider extends ChangeNotifier {
   final SupabaseClient _supabase;
@@ -107,7 +108,7 @@ class ProfileProvider extends ChangeNotifier {
       aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
       uiSettings: [
         AndroidUiSettings(
-          toolbarTitle: 'Sesuaikan Foto',
+          toolbarTitle: tr('Sesuaikan foto', 'Adjust photo'),
           toolbarColor: const Color(0xFF1E1E1E), // Warna gelap elegan
           toolbarWidgetColor: Colors.white,
           initAspectRatio: CropAspectRatioPreset.square,
@@ -115,7 +116,7 @@ class ProfileProvider extends ChangeNotifier {
           hideBottomControls: false, // Tampilkan tombol putar/rotate
         ),
         IOSUiSettings(
-          title: 'Sesuaikan Foto',
+          title: tr('Sesuaikan foto', 'Adjust photo'),
           aspectRatioLockEnabled: true,
           resetAspectRatioEnabled: false,
         ),

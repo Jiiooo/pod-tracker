@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
+import '../../utils/display_names.dart';
+import '../../utils/language.dart';
 import '../../utils/ui_helpers.dart';
 import '../../widgets/app_widgets.dart';
 
@@ -59,13 +61,18 @@ class DeviceSelector extends StatelessWidget {
       children: [
         DropdownButtonFormField<String>(
           initialValue: selectedDevice,
+          // Nama panjang tidak boleh meluber di 360 dp atau huruf besar.
+          isExpanded: true,
           borderRadius: Rd.fieldR,
           decoration: const InputDecoration(
             labelText: 'Device / pod',
             prefixIcon: Icon(Icons.devices_other_rounded),
           ),
           items: [
-            for (final d in options) DropdownMenuItem(value: d, child: Text(d)),
+            for (final d in options) DropdownMenuItem(
+                  value: d,
+                  child: Text(deviceLabel(d),
+                      maxLines: 1, overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) => onChanged(v!),
         ),
@@ -80,12 +87,12 @@ class DeviceSelector extends StatelessWidget {
                     key: customFieldKey,
                     focusNode: customFocusNode,
                     controller: customController,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama device baru',
-                      prefixIcon: Icon(Icons.edit_outlined),
+                    decoration: InputDecoration(
+                      labelText: tr('Nama device baru', 'New device name'),
+                      prefixIcon: const Icon(Icons.edit_outlined),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Nama device tidak boleh kosong'
+                        ? tr('Nama device tidak boleh kosong', 'Enter a device name')
                         : null,
                   ),
                 )
@@ -121,8 +128,9 @@ class StartDateCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Tanggal mulai pakai', style: context.text.bodySmall),
-                  Text('${date.day}/${date.month}/${date.year}',
+                  Text(tr('Tanggal mulai pakai', 'First used on'),
+                      style: context.text.bodySmall),
+                  Text(formatDate(date),
                       style: context.text.titleSmall
                           ?.copyWith(fontFeatures: AppTokens.tabular)),
                 ],
@@ -154,7 +162,7 @@ class FlavorTagSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Karakter rasa (pilih satu atau lebih)',
+        Text(tr('Karakter rasa (pilih satu atau lebih)', 'Flavor profile (pick one or more)'),
             style: context.text.labelLarge),
         const SizedBox(height: Sp.m),
         Wrap(
@@ -226,8 +234,10 @@ class ResistanceWattageRow extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'Resistance', suffixText: 'Ω'),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (v) => v!.trim().isEmpty
-                ? 'Wajib'
-                : ((parseDecimal(v) ?? 0) > 0 ? null : 'Angka tidak valid'),
+                ? tr('Wajib', 'Required')
+                : ((parseDecimal(v) ?? 0) > 0
+                    ? null
+                    : tr('Angka tidak valid', 'Invalid number')),
           ),
         ),
         const SizedBox(width: Sp.m),
@@ -240,7 +250,7 @@ class ResistanceWattageRow extends StatelessWidget {
             decoration: const InputDecoration(labelText: 'Wattage', suffixText: 'W'),
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            validator: (v) => v!.isEmpty ? 'Wajib' : null,
+            validator: (v) => v!.isEmpty ? tr('Wajib', 'Required') : null,
           ),
         ),
       ],
@@ -272,25 +282,25 @@ class AirflowAndRatingSection extends StatelessWidget {
           // Key mengikuti nilai agar "Pakai setelan ini" ikut memperbarui dropdown.
           key: ValueKey(airflow),
           initialValue: airflow,
+          isExpanded: true,
           borderRadius: Rd.fieldR,
-          decoration: const InputDecoration(
-              labelText: 'Posisi airflow', prefixIcon: Icon(Icons.air_rounded)),
+          decoration: InputDecoration(
+              labelText: tr('Posisi airflow', 'Airflow position'),
+              prefixIcon: const Icon(Icons.air_rounded)),
           items: [
             // Data impor/cloud bisa berisi nilai lain; tetap harus ada di daftar.
-            for (final e in {
-              'Tertutup Rapat',
-              'Setengah',
-              'Terbuka Penuh',
-              airflow,
-            })
+            for (final e in {...airflowValues, airflow})
               DropdownMenuItem(
-                  value: e, child: Text(e.isEmpty ? 'Belum diisi' : e)),
+                  value: e,
+                  child: Text(e.isEmpty
+                      ? tr('Belum diisi', 'Not set')
+                      : airflowName(e))),
           ],
           onChanged: (v) => onAirflowChanged(v!),
         ),
         const SizedBox(height: Sp.xl),
         Row(children: [
-          Expanded(child: Text('Rating rasa', style: context.text.labelLarge)),
+          Expanded(child: Text(tr('Rating rasa', 'Flavor rating'), style: context.text.labelLarge)),
           RatingStars(rating, size: 18),
           const SizedBox(width: Sp.s),
           Text(rating.toStringAsFixed(1),
@@ -301,7 +311,8 @@ class AirflowAndRatingSection extends StatelessWidget {
           // Rating 0 (belum dinilai) tetap tersimpan sampai slider digeser.
           value: rating.clamp(1.0, 5.0),
           semanticFormatterCallback: (v) =>
-              'Rating ${v.toStringAsFixed(1)} dari 5',
+              tr('Rating ${v.toStringAsFixed(1)} dari 5',
+                  'Rating ${v.toStringAsFixed(1)} out of 5'),
           min: 1.0,
           max: 5.0,
           divisions: 40,

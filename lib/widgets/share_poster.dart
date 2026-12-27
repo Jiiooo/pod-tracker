@@ -6,6 +6,8 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../utils/photo_storage.dart';
+import '../utils/display_names.dart';
+import '../utils/language.dart';
 
 /// Poster setup yang dipotret jadi gambar untuk dibagikan.
 /// Selalu memakai palet dark agar hasil konsisten di semua tema.
@@ -40,7 +42,7 @@ class SharePoster extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('MY VAPE SETUP',
+          Text(tr('SETUP VAPE SAYA', 'MY VAPE SETUP'),
               style: style(13, FontWeight.w700, c.accent)
                   .copyWith(letterSpacing: 3)),
           const SizedBox(height: Sp.xxl),
@@ -78,15 +80,15 @@ class SharePoster extends StatelessWidget {
               border: Border.all(color: c.outline),
             ),
             child: Column(children: [
-              row('Device', config.deviceName),
+              row('Device', deviceLabel(config.deviceName)),
               Divider(color: c.outline, height: Sp.xxl),
               row('Resistance', '${config.resistance} Ω'),
               Divider(color: c.outline, height: Sp.xxl),
-              row('Sweet Spot', '${config.optimalWattage} W'),
+              row(tr('Wattage', 'Sweet spot'), '${config.optimalWattage} W'),
             ]),
           ),
           const SizedBox(height: Sp.xxl),
-          Text('Dibuat dengan Pod Tracker',
+          Text(tr('Dibuat dengan Pod Tracker', 'Made with Pod Tracker'),
               style: style(12, FontWeight.w500, c.textSecondary)),
         ],
       ),
