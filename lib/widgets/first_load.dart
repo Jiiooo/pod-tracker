@@ -245,7 +245,9 @@ class SyncFailedState extends StatelessWidget {
   Widget build(BuildContext context) => EmptyState(
         icon: Icons.cloud_off_rounded,
         title: tr('Data belum termuat', "Data didn't load"),
-        message: context.select<PodProvider, String?>((p) => p.syncError) ?? '',
+        // Belum ada data di HP, jadi teks banner sinkron tidak cocok di sini.
+        message: tr('Periksa internetmu, lalu coba lagi.',
+            'Check your internet, then try again.'),
         actionLabel: tr('Coba lagi', 'Try again'),
         actionIcon: Icons.refresh_rounded,
         onAction: context.read<PodProvider>().retry,

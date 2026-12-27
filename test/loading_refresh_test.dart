@@ -229,7 +229,8 @@ void main() {
       gate.held.single.send({'message': 'x'}, 500);
       await settle(tester);
       expect(find.text('Data belum termuat'), findsOneWidget);
-      expect(find.textContaining('Gagal sinkronisasi'), findsOneWidget);
+      expect(find.text('Periksa internetmu, lalu coba lagi.'), findsOneWidget);
+      expect(find.textContaining('Gagal sinkronisasi'), findsNothing);
       expect(find.text('Belum ada pod'), findsNothing);
       await tab(tester, Icons.archive_rounded);
       expect(find.text('Data belum termuat'), findsOneWidget);
