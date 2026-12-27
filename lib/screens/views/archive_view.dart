@@ -9,6 +9,8 @@ import '../../utils/ui_helpers.dart';
 import '../../widgets/app_widgets.dart';
 import '../add_config_screen.dart';
 import '../widgets/tag_filter_bar.dart';
+import '../../utils/display_names.dart';
+import '../../utils/language.dart';
 
 class ArchiveView extends StatelessWidget {
   const ArchiveView({super.key});
@@ -22,16 +24,16 @@ class ArchiveView extends StatelessWidget {
         .select<PodProvider, bool>((p) => p.selectedTags.isNotEmpty);
 
     final Widget body = archived.isEmpty && filtering
-        ? const EmptyState(
+        ? EmptyState(
             icon: Icons.filter_alt_off_rounded,
-            title: 'Tidak ada yang cocok',
-            message: 'Tidak ada arsip dengan rasa ini. Pilih "Semua".',
+            title: tr('Tidak ada yang cocok', 'Nothing matches'),
+            message: tr('Tidak ada arsip dengan rasa ini. Pilih "Semua".', 'No archived pods with this flavor. Pick "All".'),
           )
         : archived.isEmpty
-        ? const EmptyState(
+        ? EmptyState(
             icon: Icons.inventory_2_outlined,
-            title: 'Arsip kosong',
-            message: 'Pod yang kamu arsipkan dari Tracker tersimpan aman di sini.',
+            title: tr('Arsip kosong', 'Archive is empty'),
+            message: tr('Pod yang kamu arsipkan dari Tracker tersimpan aman di sini.', 'Pods you archive from Tracker are kept here.'),
           )
         : ListView.builder(
             itemCount: archived.length,
@@ -57,22 +59,23 @@ class _ArchiveTile extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus permanen?'),
-        content: Text('"${config.liquidName}" akan dihapus dan tidak bisa dikembalikan.'),
+        title: Text(tr('Hapus permanen?', 'Delete permanently?')),
+        content: Text(tr('"${config.liquidName}" akan dihapus dan tidak bisa dikembalikan.',
+            '"${config.liquidName}" will be deleted. You can\'t undo this.')),
         actions: [
           TextButton(
               style: TextButton.styleFrom(foregroundColor: t.textSecondary),
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal')),
+              child: Text(tr('Batal', 'Cancel'))),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: t.danger),
             onPressed: () {
               Navigator.pop(ctx);
               provider.deleteConfig(config.id);
-              showActionAnimation(context, 'Dihapus permanen',
+              showActionAnimation(context, tr('Dihapus permanen', 'Deleted'),
                   Icons.delete_outline_rounded, t.danger);
             },
-            child: const Text('Hapus'),
+            child: Text(tr('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -84,7 +87,7 @@ class _ArchiveTile extends StatelessWidget {
     final t = context.tokens;
     final provider = context.read<PodProvider>();
     final subtitle = [
-      config.deviceName,
+      deviceLabel(config.deviceName),
       if (config.totalPrice > 0) formatRupiah(config.totalPrice),
     ].join(' • ');
     return AppCard(
@@ -117,7 +120,7 @@ class _ArchiveTile extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Pakai lagi',
+          tooltip: tr('Pakai lagi', 'Use again'),
           icon: const Icon(Icons.content_copy_rounded, size: 20),
           color: context.scheme.primary,
           onPressed: () => Navigator.push(
@@ -126,17 +129,17 @@ class _ArchiveTile extends StatelessWidget {
                   builder: (_) => AddConfigScreen(prefillFrom: config))),
         ),
         IconButton(
-          tooltip: 'Kembalikan ke Tracker',
+          tooltip: tr('Kembalikan ke Tracker', 'Restore to Tracker'),
           icon: const Icon(Icons.unarchive_rounded, size: 20),
           color: t.success,
           onPressed: () {
             provider.restoreConfig(config.id);
-            showActionAnimation(context, 'Data dikembalikan!',
+            showActionAnimation(context, tr('Data dikembalikan!', 'Restored!'),
                 Icons.unarchive_rounded, t.success);
           },
         ),
         IconButton(
-          tooltip: 'Hapus permanen',
+          tooltip: tr('Hapus permanen', 'Delete permanently'),
           icon: const Icon(Icons.delete_outline_rounded, size: 20),
           color: t.danger,
           onPressed: () => _confirmDelete(context),

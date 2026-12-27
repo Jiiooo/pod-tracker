@@ -6,6 +6,7 @@ import '../theme/app_tokens.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/auth_scaffold.dart';
 import 'set_password_screen.dart';
+import '../utils/language.dart';
 
 class RegisterScreen extends StatelessWidget {
   const RegisterScreen({super.key});
@@ -19,7 +20,7 @@ class RegisterScreen extends StatelessWidget {
           MaterialPageRoute(builder: (_) => const SetPasswordScreen()));
     } else {
       showMessageDialog(context,
-          title: 'Pendaftaran ditolak',
+          title: tr('Pendaftaran ditolak', 'Sign-up declined'),
           message: error,
           icon: Icons.warning_amber_rounded,
           color: context.tokens.warning);
@@ -30,11 +31,11 @@ class RegisterScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLoading = context.select<AuthProvider, bool>((a) => a.isLoading);
     return AuthScaffold(
-      title: 'Daftar akun baru',
+      title: tr('Daftar akun baru', 'Create an account'),
       subtitle:
-          'Cukup satu ketukan dengan akun Google untuk mengaktifkan sinkronisasi awan.',
+          tr('Cukup satu ketukan dengan akun Google untuk mengaktifkan sinkronisasi awan.', 'One tap with your Google account turns on cloud sync.'),
       leading: IconButton(
-        tooltip: 'Kembali',
+        tooltip: tr('Kembali', 'Back'),
         icon: const Icon(Icons.arrow_back_rounded),
         onPressed: () => Navigator.pop(context),
       ),
@@ -42,7 +43,7 @@ class RegisterScreen extends StatelessWidget {
         isLoading
             ? const Center(child: CircularProgressIndicator())
             : GoogleButton(
-                label: 'Daftar dengan Google',
+                label: tr('Daftar dengan Google', 'Sign up with Google'),
                 onPressed: () => _register(context)),
       ],
     );

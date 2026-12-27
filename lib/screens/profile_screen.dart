@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../utils/csv_codec.dart';
+import '../providers/language_provider.dart';
 import '../providers/pod_provider.dart';
 import '../providers/profile_provider.dart';
 import '../providers/theme_provider.dart';
@@ -13,6 +14,7 @@ import '../widgets/app_widgets.dart';
 import 'login_screen.dart';
 import 'widgets/profile_avatar.dart';
 import 'widgets/profile_sections.dart';
+import '../utils/language.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -61,9 +63,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) {
       if (error == null) {
         setState(() => _isEditing = false);
-        _showPopup('Berhasil', 'Profil kamu berhasil disimpan ke awan.', Icons.check_circle_outline_rounded, context.tokens.success);
+        _showPopup(tr('Berhasil', 'Done'), tr('Profil kamu berhasil disimpan ke awan.', 'Your profile is saved to the cloud.'), Icons.check_circle_outline_rounded, context.tokens.success);
       } else {
-        _showPopup('Gagal Menyimpan', error, Icons.error_outline_rounded, context.tokens.danger);
+        _showPopup(tr('Gagal menyimpan', "Couldn't save"), error, Icons.error_outline_rounded, context.tokens.danger);
       }
     }
   }
@@ -71,9 +73,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _handleUpload(ProfileProvider provider) async {
     final error = await provider.uploadAvatar();
     if (mounted && error != null) {
-      _showPopup('Gagal Upload', error, Icons.error_outline_rounded, context.tokens.danger);
+      _showPopup(tr('Gagal mengunggah', 'Upload failed'), error, Icons.error_outline_rounded, context.tokens.danger);
     } else if (mounted && error == null && provider.avatarUrl != null) {
-      _showPopup('Berhasil', 'Foto profil berhasil diperbarui.', Icons.check_circle_outline_rounded, context.tokens.success);
+      _showPopup(tr('Berhasil', 'Done'), tr('Foto profil berhasil diperbarui.', 'Profile photo updated.'), Icons.check_circle_outline_rounded, context.tokens.success);
     }
   }
 
@@ -142,12 +144,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           if (!_isEditing) ...[
             const SizedBox(height: Sp.xxxl),
-            const SettingsGroup(label: 'Tampilan', children: [_ThemeModeTile()]),
+            SettingsGroup(label: tr('Tampilan', 'Appearance'), children: const [_ThemeModeTile()]),
             const SizedBox(height: Sp.xl),
-            SettingsGroup(label: 'Manajemen data', children: [
+            SettingsGroup(
+                label: tr('Bahasa (Language)', 'Language (Bahasa)'),
+                children: const [_LanguageTile()]),
+            const SizedBox(height: Sp.xl),
+            SettingsGroup(label: tr('Manajemen data', 'Your data'), children: [
               SettingsTile(
-                title: 'Backup & export data',
-                subtitle: 'Simpan semua catatan ke file CSV',
+                title: tr('Cadangkan & ekspor data', 'Back up and export'),
+                subtitle: tr('Simpan semua catatan ke file CSV', 'Save all your entries to a CSV file'),
                 icon: Icons.download_rounded,
                 onTap: () async {
                   HapticFeedback.lightImpact();
@@ -155,15 +161,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     await context.read<PodProvider>().exportToCSV();
                   } catch (e) {
                     if (context.mounted) {
-                      _showPopup('Gagal export', e.toString(),
+                      _showPopup(tr('Gagal mengekspor', 'Export failed'), e.toString(),
                           Icons.error_outline_rounded, t.danger);
                     }
                   }
                 },
               ),
               SettingsTile(
-                title: 'Import dari CSV',
-                subtitle: 'Tambahkan catatan dari file CSV hasil backup',
+                title: tr('Impor dari CSV', 'Import from CSV'),
+                subtitle: tr('Tambahkan catatan dari file CSV hasil cadangan', 'Add entries from a CSV backup'),
                 icon: Icons.upload_file_rounded,
                 onTap: () async {
                   HapticFeedback.lightImpact();
@@ -175,7 +181,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }
                   } catch (e) {
                     if (context.mounted) {
-                      _showPopup('Gagal import', e.toString(),
+                      _showPopup(tr('Gagal mengimpor', 'Import failed'),
+                          e is StateError ? e.message : e.toString(),
                           Icons.error_outline_rounded, t.danger);
                     }
                   }
@@ -194,18 +201,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hasil Import'),
+        title: Text(tr('Hasil impor', 'Import results')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Berhasil diimpor: ${r.configs.length}'),
-              Text('Dilewati: ${r.skipped.length}'),
+              Text('${tr('Berhasil diimpor', 'Imported')}: ${r.configs.length}'),
+              Text('${tr('Dilewati', 'Skipped')}: ${r.skipped.length}'),
               if (r.skipped.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                for (final s in r.skipped.take(20)) Text('• Baris ${s.row}: ${s.reason}', style: context.text.bodySmall),
-                if (r.skipped.length > 20) Text('…dan ${r.skipped.length - 20} lainnya', style: context.text.bodySmall),
+                for (final s in r.skipped.take(20)) Text('• ${tr('Baris', 'Row')} ${s.row}: ${s.reason}', style: context.text.bodySmall),
+                if (r.skipped.length > 20) Text(
+                    tr('…dan ${r.skipped.length - 20} lainnya',
+                        '…and ${r.skipped.length - 20} more'),
+                    style: context.text.bodySmall),
               ],
             ],
           ),
@@ -216,6 +226,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+
+/// Satu baris: pada huruf besar mengecil, tidak patah di tengah kata.
+class _SegmentLabel extends StatelessWidget {
+  const _SegmentLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+      fit: BoxFit.scaleDown, child: Text(text, softWrap: false));
+}
+
+class _LanguageTile extends StatelessWidget {
+  const _LanguageTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(Sp.l),
+      child: SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<AppLanguage>(
+          showSelectedIcon: false,
+          // Nama bahasa tidak diterjemahkan.
+          segments: const [
+            ButtonSegment(value: AppLanguage.id, label: _SegmentLabel('Indonesia')),
+            ButtonSegment(value: AppLanguage.en, label: _SegmentLabel('English')),
+          ],
+          selected: {appLanguage},
+          onSelectionChanged: (s) {
+            HapticFeedback.selectionClick();
+            // Snackbar yang masih tampil teksnya sudah beku di bahasa lama.
+            ScaffoldMessenger.of(context).clearSnackBars();
+            context.read<LanguageProvider>().setLanguage(s.first);
+          },
+        ),
+      ),
+    );
+  }
+}
 
 class _ThemeModeTile extends StatelessWidget {
   const _ThemeModeTile();
@@ -228,17 +278,17 @@ class _ThemeModeTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Tema', style: context.text.titleSmall),
+          Text(tr('Tema', 'Theme'), style: context.text.titleSmall),
           const SizedBox(height: Sp.m),
           SizedBox(
             width: double.infinity,
             child: SegmentedButton<ThemeMode>(
               showSelectedIcon: false,
               // Tanpa ikon: di 360 dp dengan font besar label terpotong.
-              segments: const [
-                ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
-                ButtonSegment(value: ThemeMode.light, label: Text('Terang')),
-                ButtonSegment(value: ThemeMode.dark, label: Text('Gelap')),
+              segments: [
+                ButtonSegment(value: ThemeMode.system, label: _SegmentLabel(tr('Sistem', 'System'))),
+                ButtonSegment(value: ThemeMode.light, label: _SegmentLabel(tr('Terang', 'Light'))),
+                ButtonSegment(value: ThemeMode.dark, label: _SegmentLabel(tr('Gelap', 'Dark'))),
               ],
               selected: {mode},
               onSelectionChanged: (s) {

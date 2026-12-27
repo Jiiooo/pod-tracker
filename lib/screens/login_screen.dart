@@ -10,6 +10,8 @@ import '../theme/app_tokens.dart';
 import '../utils/ui_helpers.dart';
 import '../widgets/auth_scaffold.dart';
 import 'register_screen.dart';
+import 'widgets/language_switch.dart';
+import '../utils/language.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -47,8 +49,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _loginEmail() async {
     final auth = context.read<AuthProvider>();
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      _popup('Form tidak lengkap',
-          'Email dan password wajib diisi untuk melanjutkan.',
+      _popup(tr('Form tidak lengkap', 'Form incomplete'),
+          tr('Email dan password wajib diisi untuk melanjutkan.', 'Enter your email and password to continue.'),
           Icons.warning_amber_rounded, context.tokens.warning);
       return;
     }
@@ -60,9 +62,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       var msg = error;
       if (error.toLowerCase().contains('invalid login credentials')) {
-        msg = 'Email atau password yang kamu masukkan salah. Silakan periksa kembali.';
+        msg = tr('Email atau password yang kamu masukkan salah. Silakan periksa kembali.', 'Wrong email or password. Check them and try again.');
       }
-      _popup('Login gagal', msg, Icons.error_outline_rounded,
+      _popup(tr('Gagal masuk', 'Sign-in failed'), msg, Icons.error_outline_rounded,
           context.tokens.danger);
     }
   }
@@ -74,7 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (error == null) {
       await _enterApp();
     } else {
-      _popup('Gagal masuk', error, Icons.error_outline_rounded,
+      _popup(tr('Gagal masuk', 'Sign-in failed'), error, Icons.error_outline_rounded,
           context.tokens.danger);
     }
   }
@@ -87,16 +89,17 @@ class _LoginScreenState extends State<LoginScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
     return AuthScaffold(
+      topAction: const LanguageSwitch(),
       title: 'Pod Tracker',
-      subtitle: 'Masuk ke akunmu untuk sinkronisasi real-time',
+      subtitle: tr('Masuk ke akunmu untuk sinkronisasi real-time', 'Sign in to sync your setups in real time'),
       children: [
         TextField(
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
           textInputAction: TextInputAction.next,
-          decoration: const InputDecoration(
-              labelText: 'Alamat email', prefixIcon: Icon(Icons.email_outlined)),
+          decoration: InputDecoration(
+              labelText: tr('Alamat email', 'Email address'), prefixIcon: const Icon(Icons.email_outlined)),
         ),
         const SizedBox(height: Sp.m),
         TextField(
@@ -108,7 +111,9 @@ class _LoginScreenState extends State<LoginScreen> {
             labelText: 'Password',
             prefixIcon: const Icon(Icons.lock_outline),
             suffixIcon: IconButton(
-              tooltip: _obscureText ? 'Tampilkan password' : 'Sembunyikan password',
+              tooltip: _obscureText
+                  ? tr('Tampilkan password', 'Show password')
+                  : tr('Sembunyikan password', 'Hide password'),
               icon: Icon(_obscureText
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined),
@@ -125,31 +130,31 @@ class _LoginScreenState extends State<LoginScreen> {
                   height: 22,
                   child: CircularProgressIndicator(
                       strokeWidth: 2.5, color: t.textSecondary))
-              : const Text('Masuk'),
+              : Text(tr('Masuk', 'Sign in')),
         ),
         const SizedBox(height: Sp.xl),
         Row(children: [
           const Expanded(child: Divider()),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Sp.l),
-            child: Text('atau', style: context.text.bodySmall),
+            child: Text(tr('atau', 'or'), style: context.text.bodySmall),
           ),
           const Expanded(child: Divider()),
         ]),
         const SizedBox(height: Sp.xl),
         GoogleButton(
-            label: 'Lanjutkan dengan Google',
+            label: tr('Lanjutkan dengan Google', 'Continue with Google'),
             onPressed: isLoading ? null : _loginGoogle),
         const SizedBox(height: Sp.l),
         TextButton(
           onPressed: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const RegisterScreen())),
           child: Text.rich(TextSpan(
-            text: 'Belum punya akun? ',
+            text: tr('Belum punya akun? ', "Don't have an account? "),
             style: context.text.bodyMedium?.copyWith(color: t.textSecondary),
             children: [
               TextSpan(
-                  text: 'Daftar di sini',
+                  text: tr('Daftar di sini', 'Sign up'),
                   style: context.text.labelLarge
                       ?.copyWith(color: context.scheme.primary)),
             ],

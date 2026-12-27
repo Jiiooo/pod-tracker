@@ -11,6 +11,7 @@ import 'profile_screen.dart';
 import 'views/archive_view.dart';
 import 'views/stats_view.dart';
 import 'views/tracker_view.dart';
+import '../utils/language.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -29,13 +30,13 @@ class _HomeScreenState extends State<HomeScreen> {
     InfoScreen(),
     ProfileScreen(),
   ];
-  static const _titles = [
-    'Statistik',
-    'Arsip',
-    'Tracker',
-    'Panduan',
-    'Profil',
-  ];
+  static List<String> get _titles => [
+        tr('Statistik', 'Stats'),
+        tr('Arsip', 'Archive'),
+        'Tracker',
+        tr('Panduan', 'Guide'),
+        tr('Profil', 'Profile'),
+      ];
 
   @override
   void initState() {
@@ -82,7 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
         body: IndexedStack(index: _selectedIndex, children: _pages),
         floatingActionButton: _selectedIndex == _trackerIndex
             ? FloatingActionButton(
-                tooltip: 'Tambah pod',
+                tooltip: tr('Tambah pod', 'Add pod'),
                 onPressed: () {
                   HapticFeedback.lightImpact();
                   Navigator.push(

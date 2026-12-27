@@ -11,6 +11,8 @@ import '../theme/app_tokens.dart';
 import '../widgets/app_widgets.dart';
 import 'widgets/config_form_sections.dart';
 import 'widgets/image_picker_card.dart';
+import '../utils/display_names.dart';
+import '../utils/language.dart';
 
 class AddConfigScreen extends StatefulWidget {
   final PodConfig? configToEdit;
@@ -199,8 +201,8 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
 
       if (myUserId == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Sesi terputus! Silakan kembali dan Login ulang.'),
+          SnackBar(
+            content: Text(tr('Sesi terputus. Silakan masuk lagi.', 'Your session ended. Sign in again.')),
           ),
         );
         return;
@@ -238,7 +240,9 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
       // The dialog closes itself; only pop this form afterwards.
       await showSuccessAnimation(
         context,
-        widget.configToEdit != null ? 'Data Diperbarui!' : 'Berhasil Disimpan!',
+        widget.configToEdit != null
+            ? tr('Data diperbarui!', 'Changes saved!')
+            : tr('Berhasil disimpan!', 'Saved!'),
       );
       if (mounted) Navigator.pop(context);
     }
@@ -262,8 +266,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
     setState(() {
       _resistanceController.text = best.resistance.toString();
       _wattageController.text = best.wattage.toString();
-      if (const ['Tertutup Rapat', 'Setengah', 'Terbuka Penuh']
-          .contains(best.airflow)) {
+      if (airflowValues.contains(best.airflow)) {
         _airflow = best.airflow;
       }
       if (best.deviceName != 'Lainnya' &&
@@ -288,7 +291,8 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Riwayat: ${history.count}x dicatat • rating terakhir ${history.lastRating}',
+            tr('Riwayat: ${history.count}x dicatat • rating terakhir ${history.lastRating}',
+                'History: logged ${plural(history.count, 'time')} • last rating ${history.lastRating}'),
             style: context.text.bodySmall?.copyWith(color: context.scheme.primary),
           ),
           if (best != null && d != null && widget.configToEdit == null) ...[
@@ -303,9 +307,10 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Setup terbaik: ${best.resistance} Ω • ${best.wattage} W • '
-                    '${best.airflow} • ★${best.rating} '
-                    '(${best.deviceName}, ${d.day}/${d.month}/${d.year})',
+                    '${tr('Setup terbaik', 'Best setup')}: '
+                    '${best.resistance} Ω • ${best.wattage} W • '
+                    '${airflowName(best.airflow)} • ★${best.rating} '
+                    '(${deviceLabel(best.deviceName)}, ${formatDate(d)})',
                     style: context.text.bodySmall
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
@@ -322,7 +327,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () => _applyBest(best),
-                      child: const Text('Pakai setelan ini'),
+                      child: Text(tr('Pakai setelan ini', 'Use this setup')),
                     ),
                   ),
                 ],
@@ -357,7 +362,9 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEdit ? 'Edit setingan' : 'Catat setingan baru'),
+        title: Text(isEdit
+            ? tr('Edit setingan', 'Edit setup')
+            : tr('Catat setingan baru', 'New setup')),
       ),
       body: Form(
         key: _formKey,
@@ -378,7 +385,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                 ),
                 const SizedBox(height: Sp.xl),
                 FormSection(
-                  label: 'Perangkat',
+                  label: tr('Perangkat', 'Device'),
                   children: [
                     DeviceSelector(
                       selectedDevice: _selectedDevice,
@@ -405,11 +412,11 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                       key: _liquidKey,
                       focusNode: _liquidFocus,
                       controller: _liquidController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama liquid',
+                      decoration: InputDecoration(
+                        labelText: tr('Nama liquid', 'Liquid name'),
                       ),
                       validator: (value) =>
-                          value!.trim().isEmpty ? 'Wajib diisi' : null,
+                          value!.trim().isEmpty ? tr('Wajib diisi', 'Required') : null,
                       onChanged: (v) {
                         _nameDebounce?.cancel();
                         _nameDebounce =
@@ -434,8 +441,8 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                     const SizedBox(height: Sp.l),
                     TextFormField(
                       controller: _notesController,
-                      decoration: const InputDecoration(
-                        labelText: 'Catatan rasa (opsional)',
+                      decoration: InputDecoration(
+                        labelText: tr('Catatan rasa (opsional)', 'Tasting notes (optional)'),
                         alignLabelWithHint: true,
                       ),
                       keyboardType: TextInputType.multiline,
@@ -447,9 +454,9 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                     const SizedBox(height: Sp.l),
                     // Stacked full width: side by side the labels were
                     // truncated on 360 dp phones.
-                    _priceField(_priceController, 'Harga liquid'),
+                    _priceField(_priceController, tr('Harga liquid', 'Liquid price')),
                     const SizedBox(height: Sp.m),
-                    _priceField(_podPriceController, 'Harga cartridge/coil'),
+                    _priceField(_podPriceController, tr('Harga cartridge/coil', 'Cartridge/coil price')),
                     Padding(
                       padding: const EdgeInsets.only(top: 6, left: 4),
                       child: Text(
@@ -463,7 +470,7 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
                 ),
                 const SizedBox(height: Sp.xl),
                 FormSection(
-                  label: 'Setelan',
+                  label: tr('Setelan', 'Settings'),
                   children: [
                     ResistanceWattageRow(
                       resistanceController: _resistanceController,
@@ -498,7 +505,9 @@ class _AddConfigScreenState extends State<AddConfigScreen> {
             width: 640,
             child: FilledButton(
               onPressed: _saveData,
-              child: Text(isEdit ? 'Update setingan' : 'Simpan setingan'),
+              child: Text(isEdit
+                  ? tr('Simpan perubahan', 'Save changes')
+                  : tr('Simpan setingan', 'Save setup')),
             ),
           ),
         ),

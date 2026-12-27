@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../utils/language.dart';
 
 class AuthProvider extends ChangeNotifier {
   final _supabase = Supabase.instance.client;
@@ -39,7 +40,7 @@ class AuthProvider extends ChangeNotifier {
       // Pembatalan oleh user ditangani di blok catch (authenticate() melempar exception).
       final googleAuth = googleUser.authentication;
       final idToken = googleAuth.idToken;
-      if (idToken == null) throw 'ID Token tidak ditemukan!';
+      if (idToken == null) throw tr('Token masuk Google tidak ditemukan.', 'Google sign-in returned no ID token.');
 
       final AuthResponse res = await _supabase.auth.signInWithIdToken(
         provider: OAuthProvider.google,
@@ -57,13 +58,13 @@ class AuthProvider extends ChangeNotifier {
           if (!isRegistered) {
             await _supabase.auth.signOut();
             await googleSignIn.signOut();
-            return 'Data tidak ditemukan! Silakan mendaftar terlebih dahulu di halaman Daftar.';
+            return tr('Data tidak ditemukan! Silakan mendaftar terlebih dahulu di halaman Daftar.', 'No account found. Sign up first on the sign-up page.');
           }
         } else {
           if (isRegistered) {
             await _supabase.auth.signOut();
             await googleSignIn.signOut();
-            return 'Data user ini sudah pernah mendaftar! Silakan langsung gunakan tombol Login.';
+            return tr('Akun ini sudah pernah mendaftar! Silakan langsung gunakan tombol Masuk.', 'This account is already registered. Just tap Sign in.');
           }
         }
       }

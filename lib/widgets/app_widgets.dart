@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_spacing.dart';
 import '../theme/app_tokens.dart';
+import '../utils/language.dart';
 
 String formatRupiah(num value) {
   final s = value.round().toString();
@@ -138,7 +139,8 @@ class RatingStars extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Semantics(
-      label: 'Rating ${rating.toStringAsFixed(1)} dari 5',
+      label: tr('Rating ${rating.toStringAsFixed(1)} dari 5',
+          'Rating ${rating.toStringAsFixed(1)} out of 5'),
       excludeSemantics: true,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         for (var i = 1; i <= 5; i++)

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/pod_provider.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/language.dart';
 
 /// Baris FilterChip tag rasa (disembunyikan bila belum ada tag).
 class TagFilterBar extends StatelessWidget {
@@ -22,7 +23,7 @@ class TagFilterBar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: Sp.s),
             child: FilterChip(
-              label: const Text('Semua'),
+              label: Text(tr('Semua', 'All')),
               selected: selected.isEmpty,
               onSelected: (_) => provider.clearTagFilter(),
             ),

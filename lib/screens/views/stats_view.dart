@@ -7,9 +7,10 @@ import '../../providers/pod_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
 import '../../widgets/app_widgets.dart';
+import '../../utils/display_names.dart';
+import '../../utils/language.dart';
 
 const _tagKeys = ['Fruity', 'Creamy', 'Mint', 'Tobacco', 'Pastry', 'Beverage'];
-const _months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Ags', 'Sep', 'Okt', 'Nov', 'Des'];
 
 class StatsView extends StatelessWidget {
   const StatsView({super.key});
@@ -23,14 +24,15 @@ class StatsView extends StatelessWidget {
     final isLoading = context.select<PodProvider, bool>((p) => p.isLoading);
 
     if (configs.isEmpty && isLoading) {
-      return const Center(
-          child: CircularProgressIndicator(semanticsLabel: 'Memuat statistik'));
+      return Center(
+          child: CircularProgressIndicator(
+              semanticsLabel: tr('Memuat statistik', 'Loading stats')));
     }
     if (configs.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.insights_rounded,
-        title: 'Belum cukup data',
-        message: 'Statistik muncul setelah kamu menambahkan pod pertamamu.',
+        title: tr('Belum cukup data', 'Not enough data yet'),
+        message: tr('Statistik muncul setelah kamu menambahkan pod pertamamu.', 'Stats appear after you add your first pod.'),
       );
     }
 
@@ -58,8 +60,7 @@ class StatsView extends StatelessWidget {
     final spots = <FlSpot>[];
     for (var i = 0; i < sorted.length; i++) {
       final c = sorted[i];
-      final key =
-          "${_months[c.dateStarted.month]} '${c.dateStarted.year.toString().substring(2)}";
+      final key = monthLabel(c.dateStarted);
       expenses[key] = (expenses[key] ?? 0) + c.totalPrice;
       for (final tag in c.flavorTags) {
         if (tagCounts.containsKey(tag)) tagCounts[tag] = tagCounts[tag]! + 1;
@@ -88,19 +89,19 @@ class StatsView extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           children: [
             _StatTile(
-                label: 'Total pod',
+                label: tr('Total pod', 'Total pods'),
                 value: '${configs.length}',
                 icon: Icons.water_drop_outlined),
             _StatTile(
-                label: 'Pod aktif',
+                label: tr('Pod aktif', 'Active pods'),
                 value: '$active',
                 icon: Icons.bolt_rounded),
             _StatTile(
-                label: 'Total pengeluaran',
+                label: tr('Total pengeluaran', 'Total spent'),
                 value: formatRupiah(total),
                 icon: Icons.payments_outlined),
             _StatTile(
-                label: 'Rata-rata rating',
+                label: tr('Rata-rata rating', 'Average rating'),
                 value: avgRating.toStringAsFixed(1),
                 icon: Icons.star_rounded),
           ],
@@ -112,7 +113,7 @@ class StatsView extends StatelessWidget {
                 color: context.tokens.textSecondary),
             const SizedBox(width: Sp.m),
             Expanded(
-                child: Text('Prediksi bulan depan',
+                child: Text(tr('Prediksi bulan depan', 'Next month forecast'),
                     style: context.text.labelLarge)),
             Text(formatRupiah(projected),
                 style: context.text.titleSmall
@@ -122,34 +123,37 @@ class StatsView extends StatelessWidget {
         const SizedBox(height: Sp.xxl),
         if (spots.length > 1) ...[
           _ChartCard(
-            title: 'Tren harga',
-            subtitle: 'Total harga (liquid + pod) dari waktu ke waktu (ribu rupiah)',
+            title: tr('Tren harga', 'Price trend'),
+            subtitle: tr('Total harga (liquid + pod) dari waktu ke waktu (ribu rupiah)', 'Total price (liquid + pod) over time (thousand rupiah)'),
             height: 220,
-            summary: 'Grafik tren harga ${spots.length} setup, terbaru '
-                '${formatRupiah(sorted.last.totalPrice)}',
+            summary: tr(
+                'Grafik tren harga ${spots.length} setup, terbaru '
+                    '${formatRupiah(sorted.last.totalPrice)}',
+                'Price trend chart of ${plural(spots.length, 'setup')}, latest '
+                    '${formatRupiah(sorted.last.totalPrice)}'),
             child: _TrendChart(spots: spots),
           ),
           const SizedBox(height: Sp.l),
         ],
         _ChartCard(
-          title: 'Profil rasa',
-          subtitle: 'Kecenderungan lidahmu',
+          title: tr('Profil rasa', 'Flavor profile'),
+          subtitle: tr('Kecenderungan lidahmu', 'Where your taste leans'),
           height: 250,
-          summary: 'Profil rasa: '
+          summary: '${tr('Profil rasa', 'Flavor profile')}: '
               '${tagCounts.entries.map((e) => '${e.key} ${e.value.toInt()}').join(', ')}',
           child: tagCounts.values.every((v) => v == 0)
               ? Center(
-                  child: Text('Pilih karakter rasa saat mencatat setup.',
+                  child: Text(tr('Pilih karakter rasa saat mencatat setup.', 'Pick flavor tags when you log a setup.'),
                       textAlign: TextAlign.center,
                       style: context.text.bodySmall))
               : _TasteRadar(tagCounts: tagCounts),
         ),
         const SizedBox(height: Sp.l),
         _ChartCard(
-          title: 'Pengeluaran bulanan',
-          subtitle: 'Enam bulan terakhir, dalam ribu rupiah',
+          title: tr('Pengeluaran bulanan', 'Monthly spending'),
+          subtitle: tr('Enam bulan terakhir, dalam ribu rupiah', 'Last six months, in thousand rupiah'),
           height: 200,
-          summary: 'Pengeluaran bulanan: '
+          summary: '${tr('Pengeluaran bulanan', 'Monthly spending')}: '
               '${recentMonths.map((m) => '$m ${formatRupiah(expenses[m]!)}').join(', ')}',
           child: _MonthlyBars(keys: recentMonths, values: expenses),
         ),

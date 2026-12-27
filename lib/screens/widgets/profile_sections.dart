@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
+import '../../utils/language.dart';
 import '../../widgets/app_widgets.dart';
 
 /// Tampilan profil (mode lihat): nama, bio, tombol edit.
@@ -23,10 +24,10 @@ class ProfileViewMode extends StatelessWidget {
     return Column(
       key: const ValueKey('ViewMode'),
       children: [
-        Text(nickname.isNotEmpty ? nickname : 'Pengguna Baru',
+        Text(nickname.isNotEmpty ? nickname : tr('Pengguna baru', 'New user'),
             style: context.text.titleLarge, textAlign: TextAlign.center),
         const SizedBox(height: Sp.s),
-        Text(bio.isNotEmpty ? bio : 'Belum ada deskripsi profil.',
+        Text(bio.isNotEmpty ? bio : tr('Belum ada deskripsi profil.', 'No profile bio yet.'),
             textAlign: TextAlign.center,
             style: context.text.bodyMedium?.copyWith(color: t.textSecondary)),
         const SizedBox(height: Sp.l),
@@ -39,7 +40,7 @@ class ProfileViewMode extends StatelessWidget {
               minimumSize: const Size(160, 48),
               foregroundColor: context.scheme.primary),
           icon: const Icon(Icons.edit_rounded, size: 18),
-          label: const Text('Edit profil'),
+          label: Text(tr('Edit profil', 'Edit profile')),
         ),
       ],
     );
@@ -70,16 +71,17 @@ class ProfileEditMode extends StatelessWidget {
       children: [
         TextFormField(
           controller: nicknameController,
-          decoration: const InputDecoration(
-              labelText: 'Nama panggilan', prefixIcon: Icon(Icons.badge_rounded)),
+          decoration: InputDecoration(
+              labelText: tr('Nama panggilan', 'Nickname'),
+              prefixIcon: const Icon(Icons.badge_rounded)),
         ),
         const SizedBox(height: Sp.l),
         TextFormField(
           controller: bioController,
           maxLines: 3,
-          decoration: const InputDecoration(
-              labelText: 'Deskripsi diri / bio',
-              prefixIcon: Icon(Icons.description_rounded)),
+          decoration: InputDecoration(
+              labelText: tr('Deskripsi diri / bio', 'About you / bio'),
+              prefixIcon: const Icon(Icons.description_rounded)),
         ),
         const SizedBox(height: Sp.xl),
         Row(children: [
@@ -91,7 +93,7 @@ class ProfileEditMode extends StatelessWidget {
               },
               style: TextButton.styleFrom(
                   foregroundColor: context.tokens.textSecondary),
-              child: const Text('Batal'),
+              child: Text(tr('Batal', 'Cancel')),
             ),
           ),
           const SizedBox(width: Sp.m),
@@ -105,7 +107,7 @@ class ProfileEditMode extends StatelessWidget {
                       height: 22,
                       child: CircularProgressIndicator(
                           color: context.scheme.onPrimary, strokeWidth: 2.5))
-                  : const Text('Simpan'),
+                  : Text(tr('Simpan', 'Save')),
             ),
           ),
         ]),
@@ -190,20 +192,20 @@ class LogoutButton extends StatelessWidget {
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Keluar akun?'),
-            content: const Text('Apakah kamu yakin ingin keluar dari akun ini?'),
+            title: Text(tr('Keluar akun?', 'Sign out?')),
+            content: Text(tr('Apakah kamu yakin ingin keluar dari akun ini?', 'Are you sure you want to sign out of this account?')),
             actions: [
               TextButton(
                   style: TextButton.styleFrom(foregroundColor: t.textSecondary),
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Batal')),
+                  child: Text(tr('Batal', 'Cancel'))),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: t.danger),
                 onPressed: () {
                   Navigator.pop(ctx);
                   onConfirmed();
                 },
-                child: const Text('Keluar'),
+                child: Text(tr('Keluar', 'Sign out')),
               ),
             ],
           ),
@@ -211,7 +213,7 @@ class LogoutButton extends StatelessWidget {
       },
       style: TextButton.styleFrom(foregroundColor: t.danger),
       icon: const Icon(Icons.logout_rounded),
-      label: const Text('Keluar akun'),
+      label: Text(tr('Keluar akun', 'Sign out')),
     );
   }
 }

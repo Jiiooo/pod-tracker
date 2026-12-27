@@ -1,3 +1,5 @@
+import 'language.dart';
+
 import '../models/pod_config.dart';
 
 /// Kolom CSV (urutan ekspor). Impor membaca kolom berdasarkan nama header,
@@ -131,6 +133,13 @@ class CsvImportResult {
 
 const _defaultAirflow = 'Setengah';
 
+/// Nama airflow Inggris di file impor, disimpan sebagai nilai Indonesia.
+const _englishAirflow = {
+  'fully closed': 'Tertutup Rapat',
+  'half open': 'Setengah',
+  'fully open': 'Terbuka Penuh',
+};
+
 /// Teks CSV -> PodConfig baru (id baru dari [newId], milik [userId]).
 /// Baris tidak valid dilewati dan dicatat alasannya di `skipped`.
 CsvImportResult parsePodCsv(
@@ -140,10 +149,13 @@ CsvImportResult parsePodCsv(
 }) {
   final rows = parseCsv(text);
   if (rows.isEmpty) {
-    return const CsvImportResult([], [CsvSkip(1, 'File kosong')]);
+    return CsvImportResult(const [], [CsvSkip(1, tr('File kosong', 'Empty file'))]);
   }
 
-  final header = rows.first.map((h) => h.trim().toLowerCase()).toList();
+  // Judul kolom Indonesia atau Inggris, tanpa beda huruf besar dan spasi.
+  final header = rows.first
+      .map((h) => h.toLowerCase().replaceAll(RegExp(r'\s'), ''))
+      .toList();
   int col(List<String> names) {
     for (final n in names) {
       final i = header.indexOf(n);
@@ -155,7 +167,7 @@ CsvImportResult parsePodCsv(
   final iDevice = col(['device']);
   final iLiquid = col(['liquid']);
   final iRes = col(['resistance(ohm)', 'resistance']);
-  final iWatt = col(['watt']);
+  final iWatt = col(['watt', 'wattage']);
   final iAir = col(['airflow']);
   final iRating = col(['rating']);
   final iPrice = col(['harga', 'price']);
@@ -173,7 +185,10 @@ CsvImportResult parsePodCsv(
   ];
   if (missing.isNotEmpty) {
     return CsvImportResult(
-        const [], [CsvSkip(1, 'Header tidak lengkap, kolom hilang: ${missing.join(', ')}')]);
+        const [], [CsvSkip(
+          1,
+          tr('Header tidak lengkap, kolom hilang: ${missing.join(', ')}',
+              'Incomplete header, missing columns: ${missing.join(', ')}'))]);
   }
 
   String cellAt(List<String> r, int i) => (i >= 0 && i < r.length) ? r[i].trim() : '';
@@ -188,21 +203,21 @@ CsvImportResult parsePodCsv(
     final device = cellAt(r, iDevice);
     final liquid = cellAt(r, iLiquid);
     if (device.isEmpty) {
-      skipped.add(CsvSkip(rowNo, 'Device kosong'));
+      skipped.add(CsvSkip(rowNo, tr('Device kosong', 'Device is empty')));
       continue;
     }
     if (liquid.isEmpty) {
-      skipped.add(CsvSkip(rowNo, 'Liquid kosong'));
+      skipped.add(CsvSkip(rowNo, tr('Liquid kosong', 'Liquid is empty')));
       continue;
     }
     final res = double.tryParse(cellAt(r, iRes));
     if (res == null || res <= 0) {
-      skipped.add(CsvSkip(rowNo, 'Resistance tidak valid'));
+      skipped.add(CsvSkip(rowNo, tr('Resistance tidak valid', 'Invalid resistance')));
       continue;
     }
     final watt = int.tryParse(cellAt(r, iWatt));
     if (watt == null || watt <= 0) {
-      skipped.add(CsvSkip(rowNo, 'Watt tidak valid'));
+      skipped.add(CsvSkip(rowNo, tr('Watt tidak valid', 'Invalid wattage')));
       continue;
     }
 
@@ -211,7 +226,7 @@ CsvImportResult parsePodCsv(
     if (ratingText.isNotEmpty) {
       final v = double.tryParse(ratingText);
       if (v == null || v < 0 || v > 5) {
-        skipped.add(CsvSkip(rowNo, 'Rating harus 0-5'));
+        skipped.add(CsvSkip(rowNo, tr('Rating harus 0-5', 'Rating must be 0-5')));
         continue;
       }
       rating = v;
@@ -222,7 +237,7 @@ CsvImportResult parsePodCsv(
     if (podText.isNotEmpty) {
       final v = double.tryParse(podText);
       if (v == null || v < 0) {
-        skipped.add(CsvSkip(rowNo, 'Harga pod tidak valid'));
+        skipped.add(CsvSkip(rowNo, tr('Harga pod tidak valid', 'Invalid pod price')));
         continue;
       }
       podPrice = v;
@@ -232,7 +247,7 @@ CsvImportResult parsePodCsv(
     if (priceText.isNotEmpty) {
       final v = double.tryParse(priceText);
       if (v == null || v < 0) {
-        skipped.add(CsvSkip(rowNo, 'Harga tidak valid'));
+        skipped.add(CsvSkip(rowNo, tr('Harga tidak valid', 'Invalid price')));
         continue;
       }
       price = v;
@@ -243,7 +258,7 @@ CsvImportResult parsePodCsv(
     if (dateText.isNotEmpty) {
       final v = DateTime.tryParse(dateText);
       if (v == null) {
-        skipped.add(CsvSkip(rowNo, 'Tanggal tidak valid'));
+        skipped.add(CsvSkip(rowNo, tr('Tanggal tidak valid', 'Invalid date')));
         continue;
       }
       date = v;
@@ -257,7 +272,7 @@ CsvImportResult parsePodCsv(
       } else if (const ['false', '0', 'tidak', 'no'].contains(activeText)) {
         active = false;
       } else {
-        skipped.add(CsvSkip(rowNo, 'Nilai Aktif tidak valid'));
+        skipped.add(CsvSkip(rowNo, tr('Nilai Aktif tidak valid', 'Invalid Active value')));
         continue;
       }
     }
@@ -276,7 +291,9 @@ CsvImportResult parsePodCsv(
       resistance: res,
       liquidName: liquid,
       optimalWattage: watt,
-      airflowLevel: airflow.isEmpty ? _defaultAirflow : airflow,
+      airflowLevel: airflow.isEmpty
+          ? _defaultAirflow
+          : _englishAirflow[airflow.toLowerCase()] ?? airflow,
       flavorRating: rating,
       dateStarted: date,
       isStillActive: active,
