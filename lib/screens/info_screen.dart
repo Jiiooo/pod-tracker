@@ -47,7 +47,8 @@ class InfoScreen extends StatelessWidget {
     return MaxWidth(
       width: 640,
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.xxl),
+        padding: EdgeInsets.fromLTRB(
+            Sp.l, Sp.s, Sp.l, Sp.xxl + MediaQuery.paddingOf(context).bottom),
         itemCount: catalogs.length + 1,
         itemBuilder: (context, i) {
           if (i == 0) {

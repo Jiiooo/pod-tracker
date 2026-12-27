@@ -16,6 +16,7 @@ import 'package:pod_tracker/screens/register_screen.dart';
 import 'package:pod_tracker/screens/set_password_screen.dart';
 import 'package:pod_tracker/utils/csv_codec.dart';
 import 'package:pod_tracker/utils/display_names.dart';
+import 'package:pod_tracker/widgets/floating_dock.dart';
 import 'package:pod_tracker/utils/language.dart';
 import 'package:pod_tracker/widgets/share_poster.dart';
 
@@ -92,8 +93,8 @@ void main() {
         (tester) async {
       await AppHarness.pump(tester, const HomeScreen(), lang: AppLanguage.id);
       await tester.tap(find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.byIcon(Icons.person_rounded)));
+          of: find.byType(FloatingDock),
+          matching: find.byIcon(Icons.person_rounded)).first);
       await settle(tester);
       final list = find
           .descendant(
@@ -168,7 +169,7 @@ void main() {
             Icons.person_rounded,
           ]) {
             await tester.tap(find.descendant(
-                of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+                of: find.byType(FloatingDock), matching: find.byIcon(icon)).first);
             await settle(tester);
           }
           await tester.drag(

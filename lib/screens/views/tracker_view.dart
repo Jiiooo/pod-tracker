@@ -212,7 +212,8 @@ class _PodList extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.builder(
       itemCount: configs.length,
-      padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, 96),
+      padding: EdgeInsets.fromLTRB(
+          Sp.l, Sp.s, Sp.l, 96 + MediaQuery.paddingOf(context).bottom),
       itemBuilder: (ctx, i) => Padding(
         padding: const EdgeInsets.only(bottom: Sp.m),
         child: PodCard(key: ValueKey(configs[i].id), config: configs[i]),

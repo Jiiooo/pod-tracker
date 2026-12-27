@@ -50,7 +50,8 @@ class ArchiveView extends StatelessWidget {
           )
         : ListView.builder(
             itemCount: archived.length,
-            padding: const EdgeInsets.fromLTRB(Sp.l, Sp.s, Sp.l, Sp.l),
+            padding: EdgeInsets.fromLTRB(
+                Sp.l, Sp.s, Sp.l, Sp.l + MediaQuery.paddingOf(context).bottom),
             itemBuilder: (ctx, i) => Padding(
               padding: const EdgeInsets.only(bottom: Sp.s),
               child: _ArchiveTile(

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_spacing.dart';
@@ -182,8 +184,13 @@ class EmptyState extends StatelessWidget {
     // Setinggi layar, supaya tarik-untuk-segarkan bisa dimulai di mana saja.
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
+        // Ruang untuk dok melayang (atau bilah navigasi HP).
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.hasBoundedHeight ? box.maxHeight : 0),
+          constraints: BoxConstraints(
+              minHeight: box.hasBoundedHeight
+                  ? math.max(0, box.maxHeight - MediaQuery.paddingOf(context).bottom)
+                  : 0),
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(Sp.xxxl),
