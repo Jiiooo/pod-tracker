@@ -7,8 +7,13 @@ import 'dart:ui' show Offset, Size;
 class SplashPhysics {
   SplashPhysics({int seed = 7}) : _random = math.Random(seed);
 
-  /// Puff 0..[ambient]-1 memenuhi layar; sisanya dipancarkan (mulut pod, jari).
-  static const ambient = 36, count = 108;
+  /// Puff 0..[ambient]-1 memenuhi layar, lalu kepulan dari mulut pod, lalu mulai
+  /// [trailStart] uap dari jari (agar sapuan tidak menghabiskan kepulan).
+  static const ambient = 26, trailStart = 102, count = 138;
+  static const _trailGap = 18.0, _trailBurst = 18;
+
+  /// Titik lintasan jari untuk pita uap; yang tertua tertimpa.
+  static const trailPoints = 96, trailLife = 1.0, _pointGap = 10.0;
   static const maxEddies = 24, maxRings = 6;
   static const variants = 4;
   static const maxDt = 0.05;
@@ -24,14 +29,22 @@ class SplashPhysics {
   final strength = Float32List(count), heat = Float32List(count);
   final variant = Uint8List(count);
 
+  final trailX = Float32List(trailPoints), trailY = Float32List(trailPoints);
+  final trailBorn = Float32List(trailPoints);
+  final trailFinger = Int32List(trailPoints);
+
+  /// Jumlah titik yang pernah dicatat; slotnya `nomor % trailPoints`.
+  int trailHead = 0;
+
   final fingers = <int, SplashFinger>{};
   final eddies = <SplashEddy>[];
   final rings = <SplashRing>[];
 
   double time = 0;
   Size size = Size.zero;
-  int _next = ambient;
+  int _next = ambient, _nextTrail = trailStart;
   double _emitDebt = 0;
+  int _strokes = 0;
 
   double _between(double a, double b) => a + (b - a) * _random.nextDouble();
 
@@ -54,19 +67,29 @@ class SplashPhysics {
     vy[i] = 0;
     age[i] = 0;
     life[i] = _between(3.5, 6.5);
-    radius[i] = _between(54, 100);
+    radius[i] = _between(50, 88);
     angle[i] = _between(0, 2 * math.pi);
     spin[i] = _between(-0.25, 0.25);
-    strength[i] = _between(0.13, 0.24);
+    strength[i] = _between(0.2, 0.35);
     heat[i] = 0;
     variant[i] = i % variants;
   }
 
-  /// Puff baru dari pool pancar (yang tertua tertimpa).
+  /// Puff baru; yang tertua di pool-nya tertimpa.
   void emit(Offset at, Offset velocity,
-      {double size = 17, double strength = 0.36, double life = 1.9, double heat = 0}) {
-    final i = _next;
-    _next = _next + 1 == count ? ambient : _next + 1;
+      {double size = 17,
+      double strength = 0.36,
+      double life = 1.9,
+      double heat = 0,
+      bool trail = false}) {
+    final int i;
+    if (trail) {
+      i = _nextTrail;
+      _nextTrail = i + 1 == count ? trailStart : i + 1;
+    } else {
+      i = _next;
+      _next = i + 1 == trailStart ? ambient : i + 1;
+    }
     x[i] = at.dx;
     y[i] = at.dy;
     vx[i] = velocity.dx;
@@ -87,8 +110,10 @@ class SplashPhysics {
     while (_emitDebt >= 1) {
       _emitDebt -= 1;
       emit(
-        mouth + Offset(_between(-spread, spread), _between(-4, 3)),
-        Offset(_between(-48, 48), _between(-230, -90)),
+        mouth + Offset(_between(-spread, spread), _between(-5, 3)),
+        Offset(_between(-110, 130), _between(-330, -110)),
+        size: 25,
+        strength: 0.34,
       );
     }
   }
@@ -115,7 +140,18 @@ class SplashPhysics {
   /// Jari-jari cincin pada umur [a].
   static double ringRadius(double a) => 14 + 150 * (1 - math.exp(-a * 3.2));
 
-  void down(int id, Offset position) => fingers[id] = SplashFinger(position, time);
+  void down(int id, Offset position) {
+    fingers[id] = SplashFinger(position, time, ++_strokes);
+    _point(position, _strokes);
+  }
+
+  void _point(Offset at, int stroke) {
+    final i = trailHead++ % trailPoints;
+    trailX[i] = at.dx;
+    trailY[i] = at.dy;
+    trailBorn[i] = time;
+    trailFinger[i] = stroke;
+  }
 
   void move(int id, Offset position) {
     final f = fingers[id];
@@ -142,21 +178,44 @@ class SplashPhysics {
       vx[i] += delta.dx * k * 2.2;
       vy[i] += delta.dy * k * 2.2;
     }
+    // Pita uap: puff tiap [_trailGap] dp sepanjang lintasan (bukan per kejadian),
+    // bergantian ke kiri dan kanan agar tergulung keluar; di bawah jari tetap lapang.
+    final along = delta / distance;
+    final normal = Offset(-along.dy, along.dx);
+    f.sincePoint += distance;
+    if (f.sincePoint >= _pointGap) {
+      final steps = math.min(f.sincePoint ~/ _pointGap, 24);
+      for (var k = 1; k <= steps; k++) {
+        _point(position - delta * (1 - k / steps), f.stroke);
+      }
+      f.sincePoint = 0;
+    }
+    f.sincePuff += distance;
+    final due = f.sincePuff ~/ _trailGap;
+    if (due > 0) {
+      f.sincePuff %= _trailGap;
+      final puffs = math.min(due, _trailBurst);
+      for (var k = 0; k < puffs; k++) {
+        final side = (f.side = -f.side);
+        final back = f.sincePuff + (distance - f.sincePuff) * k / puffs;
+        emit(
+          position - along * math.min(back, distance) + normal * (side * _between(8, 14)),
+          normal * (side * _between(20, 50)) + along * _between(10, 50),
+          size: 19,
+          strength: 0.55,
+          life: 0.95,
+          trail: true,
+        );
+      }
+    }
     // Jejak: sepasang pusaran yang berputar berlawanan.
     f.sinceEddy += distance;
     if (f.sinceEddy < 30) return;
     f.sinceEddy = 0;
-    final normal = Offset(-delta.dy, delta.dx) / distance;
     final power = math.min(90 + f.velocity.distance * 0.16, 230.0);
     for (final side in const [1.0, -1.0]) {
       if (eddies.length == maxEddies) eddies.removeAt(0);
       eddies.add(SplashEddy(position + normal * (30 * side), time, -power * side));
-    }
-    // Uap segar di kedua pusaran, agar putarannya terlihat.
-    final along = delta / distance;
-    for (final side in const [1.0, -1.0]) {
-      emit(position + normal * (20 * side), along * 60 + normal * (26 * side),
-          size: 27, strength: 0.24, life: 1.2);
     }
   }
 
@@ -184,6 +243,7 @@ class SplashPhysics {
           size: 16,
           strength: 0.3,
           heat: 1,
+          trail: true,
         );
       }
     }
@@ -206,12 +266,15 @@ class SplashPhysics {
       }
       var px = x[i] + 0.0, py = y[i] + 0.0;
       // Aliran mirip curl dari beberapa sinus, ditambah gaya apung.
-      final far = i < ambient;
+      final far = i < ambient, trail = i >= trailStart;
       // Puff pancar berkelok lebih lebar saat naik.
       final flowX = (far ? 16 : 34) * math.sin(py * 0.021 + time * 2.1 + (far ? i * 0.7 : 0)) +
           10 * math.sin((px + py) * 0.013 - time * 0.9 + i);
-      final flowY = 11 * math.cos(px * 0.019 - time * 1.1 + i) - (far ? 9 : 52);
-      vx[i] += (flowX - vx[i]) * (far ? relax : slow);
+      // Kepulan naik cepat sambil hanyut ke samping; pita jari nyaris diam.
+      final flowY = 11 * math.cos(px * 0.019 - time * 1.1 + i) -
+          (far ? 9 : trail ? 16 : 82);
+      final wind = far || trail ? 0.0 : 26.0;
+      vx[i] += (flowX + wind - vx[i]) * (far ? relax : slow);
       vy[i] += (flowY - vy[i]) * (far ? relax : slow);
       var ax = vx[i] + 0.0, ay = vy[i] + 0.0;
       for (final e in eddies) {
@@ -264,12 +327,16 @@ class SplashPhysics {
 }
 
 class SplashFinger {
-  SplashFinger(this.position, this.since) : movedAt = since;
+  SplashFinger(this.position, this.since, this.stroke) : movedAt = since;
+
+  /// Nomor sapuan; memisahkan pita antar sentuhan.
+  final int stroke;
   Offset position;
   Offset velocity = Offset.zero;
   final double since;
   double movedAt;
-  double travelled = 0, sinceEddy = 0, warmth = 0, debt = 0;
+  double travelled = 0, sinceEddy = 0, sincePuff = 0, sincePoint = 0, warmth = 0, debt = 0;
+  double side = 1;
 }
 
 class SplashEddy {

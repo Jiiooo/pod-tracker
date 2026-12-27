@@ -237,6 +237,11 @@ void main() {
     expect(moved.x[0] - still.x[0], greaterThan(10));
     expect(moved.eddies, hasLength(2));
     expect(moved.eddies[0].power, -moved.eddies[1].power);
+    // Sapuan 50 dp mencatat titik pita tiap 10 dp, semuanya di lintasan jari.
+    expect(moved.trailHead, 6);
+    for (var i = 1; i < moved.trailHead; i++) {
+      expect(moved.trailX[i] - moved.trailX[i - 1], closeTo(10, 0.01));
+    }
     for (var i = 0; i < 30; i++) {
       moved.step(0.05);
     }

@@ -106,8 +106,8 @@ class SplashScene extends ChangeNotifier {
     clock = now;
     if (size.isEmpty) return;
     // Uap mengalir dari mulut pod sesudah kumparan panas.
-    if (clock >= 0.42 && !exiting) {
-      physics.pour(mouth, clock < 1.25 ? 32 : 13, dt);
+    if (clock >= 0.3 && !exiting) {
+      physics.pour(mouth, clock < 1.3 ? 44 : 12, dt);
     }
     physics.step(dt);
     if (exitAt == null &&
@@ -139,7 +139,7 @@ class SplashPainter extends CustomPainter {
   static const _cool = Color(0xFFB9CBDC);
   static const _fresh = Color(0xFFE4F6FA);
   static const _warm = Color(0xFFFFA726);
-  static const _fringe = 24;
+  static const _fringe = 22;
   static const _ringPuffs = 40;
   static const _max = SplashPhysics.count + SplashPhysics.maxRings * _ringPuffs * 3 ~/ 2 + _fringe * 4 + 24;
 
@@ -159,6 +159,22 @@ class SplashPainter extends CustomPainter {
   final _cover = Path();
   final _liquid = Path();
   final _pop = List.filled(3, 0.0);
+
+  // Tepi penutup: pita segitiga dari padat ke tembus pandang di bawah lengkung.
+  static const _edgeSteps = 36;
+  static const _fade = [(-2.0, 1.0), (24.0, 0.84), (52.0, 0.5), (80.0, 0.17), (108.0, 0.0)];
+  final _edgeY = Float32List(_edgeSteps + 1);
+  final _edgePoints = Float32List((_edgeSteps + 1) * _fade.length * 2);
+  final _edgeColors = Int32List.fromList([
+    for (var i = 0; i <= _edgeSteps; i++)
+      for (final (_, alpha) in _fade) _argb(splashBackground, alpha),
+  ]);
+  final _edgeIndices = Uint16List.fromList([
+    for (var i = 0; i < _edgeSteps; i++)
+      for (var row = 0; row < _fade.length - 1; row++)
+        for (final corner in [0, 1, _fade.length, 1, _fade.length + 1, _fade.length])
+          i * _fade.length + row + corner,
+  ]);
 
   void _renderWord() {
     final text = TextPainter(
@@ -199,7 +215,8 @@ class SplashPainter extends CustomPainter {
 
   /// Tambah satu sprite uap: pusat, jari-jari, putaran, warna.
   void _sprite(int variant, double x, double y, double radius, double angle, int argb) {
-    if (_sprites >= _max) return;
+    // Puff yang nyaris tak terlihat dilewati agar tidak menambah overdraw.
+    if (_sprites >= _max || argb >>> 24 < 6) return;
     final source = VapourAtlas.rects[variant];
     final scale = radius * 2 / VapourAtlas.cell;
     final cos = math.cos(angle) * scale, sin = math.sin(angle) * scale;
@@ -255,6 +272,7 @@ class SplashPainter extends CustomPainter {
     _paintMark(canvas, e);
     _addPuffs(SplashPhysics.ambient, SplashPhysics.count, thinning);
     _addRings(thinning);
+    _paintRibbon(canvas, thinning);
     _flush(canvas);
     _paintWord(canvas, size, e);
   }
@@ -279,31 +297,36 @@ class SplashPainter extends CustomPainter {
       ..reset()
       ..moveTo(0, -1)
       ..lineTo(size.width, -1);
-    const steps = 36;
-    for (var i = steps; i >= 0; i--) {
-      final x = size.width * i / steps;
-      _cover.lineTo(x, math.max(-1, edge(x)));
+    var point = 0;
+    for (var i = 0; i <= _edgeSteps; i++) {
+      final x = size.width * i / _edgeSteps;
+      _edgeY[i] = edge(x);
+      for (final (drop, _) in _fade) {
+        _edgePoints[point++] = x;
+        _edgePoints[point++] = _edgeY[i] + drop;
+      }
+    }
+    for (var i = _edgeSteps; i >= 0; i--) {
+      _cover.lineTo(size.width * i / _edgeSteps, math.max(-1, _edgeY[i]));
     }
     canvas.drawPath(_cover..close(), _fill);
-    // Jumbai: kabut lembut sewarna penutup, makin tipis ke bawah.
-    const layers = [(0.0, 34.0, 1.0), (20.0, 46.0, 0.62), (42.0, 58.0, 0.3)];
-    for (var row = 0; row < layers.length; row++) {
-      final (drop, radius, alpha) = layers[row];
+    final strip = ui.Vertices.raw(VertexMode.triangles, _edgePoints,
+        colors: _edgeColors, indices: _edgeIndices);
+    canvas.drawVertices(strip, BlendMode.dst, _fill);
+    strip.dispose();
+    // Sobekan awan sewarna penutup di atas pudarnya.
+    for (var row = 0; row < 2; row++) {
       for (var i = 0; i < _fringe; i++) {
-        final x = size.width * (i + (row.isOdd ? 0.5 : 0)) / (_fringe - 1);
+        final x = size.width * (i + row * 0.5) / (_fringe - 1);
         final wobble = math.sin(i * 2.7 + row * 1.9 + scene.clock * 3);
         _sprite(
-          VapourAtlas.glow,
+          (i + row * 2) % VapourAtlas.wisps,
           x,
-          edge(x) + drop + wobble * 11,
-          radius + 9 * wobble,
-          0,
-          _argb(splashBackground, alpha),
+          edge(x) + 14 + row * 30 + wobble * 18,
+          44 + 14 * wobble,
+          i * 1.3 + scene.clock * (i.isEven ? 1.4 : -1.1),
+          _argb(splashBackground, row == 0 ? 0.9 : 0.6),
         );
-        if (row == 1) {
-          _sprite(i % VapourAtlas.wisps, x, edge(x) + 34 + wobble * 16, 46 + 12 * wobble,
-              i * 1.3 + scene.clock * (i.isEven ? 1.4 : -1.1), _argb(splashBackground, 0.7));
-        }
       }
     }
     // Sedikit uap terang ikut naik di tepi, agar tepinya terbaca di atas tema gelap.
@@ -324,11 +347,23 @@ class SplashPainter extends CustomPainter {
       final fade = p.fade(i);
       if (fade <= 0) continue;
       final emitted = i >= SplashPhysics.ambient;
+      final trail = i >= SplashPhysics.trailStart;
       final t = p.age[i] / p.life[i];
       // Puff pancar mengembang sambil menipis.
-      final radius = p.radius[i] * (emitted ? 1 + 3.2 * t : 1 + 0.25 * t);
+      final radius = p.radius[i] * (emitted ? 1 + (trail ? 1.3 : 2.6) * t : 1 + 0.25 * t);
       var color = emitted ? Color.lerp(_fresh, _cool, t)! : _cool;
       var alpha = p.strength[i] * fade * global;
+      // Kepulan paling terang di dekat mulut pod.
+      if (emitted && !trail) alpha *= 1 + 0.6 * (1 - t) * (1 - t);
+      // Tepat di bawah jari yang menyapu, uap tersibak.
+      for (final f in p.fingers.values) {
+        if (f.travelled < 18 || f.warmth >= 1) continue;
+        final dx = p.x[i] - f.position.dx, dy = p.y[i] - f.position.dy;
+        final reach = 34 + radius * 0.6;
+        final d2 = dx * dx + dy * dy;
+        if (d2 >= reach * reach) continue;
+        alpha *= 1 - (1 - f.warmth) * (1 - d2 / (reach * reach));
+      }
       // Uap sekitar pod sedikit mengambil warna cairannya.
       final near = 1 - ((Offset(p.x[i], p.y[i]) - mouth).distance / 210).clamp(0.0, 1.0);
       color = Color.lerp(color, VapeMark.body, near * 0.22)!;
@@ -339,6 +374,77 @@ class SplashPainter extends CustomPainter {
       }
       _sprite(p.variant[i], p.x[i], p.y[i], radius, p.angle[i], _argb(color, alpha));
     }
+  }
+
+  // Pita uap di belakang jari: dua untai yang menggulung menjauh, tiap ruas
+  // berupa tiga titik melintang (tembus, pekat, tembus).
+  static const _ribbonMax = SplashPhysics.trailPoints * 2 * 3;
+  final _ribbonPoints = Float32List(_ribbonMax * 2);
+  final _ribbonColors = Int32List(_ribbonMax);
+  final _ribbonIndices = Uint16List(SplashPhysics.trailPoints * 2 * 12);
+  final _ribbonPaint = Paint();
+
+  void _paintRibbon(Canvas canvas, double global) {
+    final p = scene.physics;
+    const slots = SplashPhysics.trailPoints;
+    final first = math.max(0, p.trailHead - slots);
+    if (global <= 0 || p.trailHead - first < 2) return;
+    var vertex = 0, index = 0;
+    for (final side in const [1.0, -1.0]) {
+      var joined = false;
+      for (var n = first; n < p.trailHead; n++) {
+        final i = n % slots;
+        final age = p.time - p.trailBorn[i];
+        final t = age / SplashPhysics.trailLife;
+        final before = n > first && p.trailFinger[(n - 1) % slots] == p.trailFinger[i];
+        final after = n + 1 < p.trailHead && p.trailFinger[(n + 1) % slots] == p.trailFinger[i];
+        if (t >= 1 || (!before && !after)) {
+          joined = false;
+          continue;
+        }
+        final a = before ? (n - 1) % slots : i, b = after ? (n + 1) % slots : i;
+        var nx = p.trailY[a] - p.trailY[b], ny = p.trailX[b] - p.trailX[a];
+        final length = math.sqrt(nx * nx + ny * ny);
+        if (length > 0) {
+          nx /= length;
+          ny /= length;
+        }
+        // Makin tua makin jauh dari lintasan, berkelok, dan melebar.
+        final curl = side * (4 + 30 * age) +
+            (5 + 18 * age) * math.sin(n * 0.55 + side * 2 + age * 7);
+        final cx = p.trailX[i] + nx * curl, cy = p.trailY[i] + ny * curl - 26 * age * age;
+        final half = 17 + 24 * age + 6 * math.sin(n * 0.9 + side * 3 + age * 5);
+        // Nol tepat di bawah jari, lalu muncul dan menipis; ujungnya meruncing.
+        final alpha = global *
+            0.3 *
+            math.min(1.0, age / 0.09) *
+            (1 - t) *
+            (after || age > 0.1 ? 1 : 0) *
+            (before ? 1 : 0);
+        for (var row = -1; row <= 1; row++) {
+          _ribbonPoints[vertex * 2] = cx + nx * half * row;
+          _ribbonPoints[vertex * 2 + 1] = cy + ny * half * row;
+          _ribbonColors[vertex] = _argb(_fresh, row == 0 ? alpha : 0);
+          vertex++;
+        }
+        if (joined && before) {
+          final at = vertex - 6;
+          for (final corner in const [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4]) {
+            _ribbonIndices[index++] = at + corner;
+          }
+        }
+        joined = true;
+      }
+    }
+    if (index == 0) return;
+    final ribbon = ui.Vertices.raw(
+      VertexMode.triangles,
+      Float32List.sublistView(_ribbonPoints, 0, vertex * 2),
+      colors: Int32List.sublistView(_ribbonColors, 0, vertex),
+      indices: Uint16List.sublistView(_ribbonIndices, 0, index),
+    );
+    canvas.drawVertices(ribbon, BlendMode.dst, _ribbonPaint);
+    ribbon.dispose();
   }
 
   /// Cahaya amber di bawah jari yang menahan.
@@ -498,7 +604,7 @@ class SplashPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Kata mengembun dari uap: tiap huruf merapat dari bayangan yang menyebar.
+  /// Kata mengembun dari uap, huruf demi huruf.
   void _paintWord(Canvas canvas, Size size, double e) {
     final leaving = _span(e, 0, 0.22);
     if (scene.clock < 0.8 || leaving >= 1) return;
@@ -506,25 +612,15 @@ class SplashPainter extends CustomPainter {
     final left = center.dx - _wordSize.width / 2;
     final top = center.dy + splashMarkSide * (VapeMark.bodyRect.bottom / VapeMark.canvas - 0.5) + 22;
     for (var i = 0; i < _letters.length; i++) {
-      final t = Curves.easeOutCubic.transform(_span(scene.clock, 0.80 + i * 0.02, 0.2));
+      final t = Curves.easeOut.transform(_span(scene.clock, 0.78 + i * 0.02, 0.22));
       if (t <= 0) continue;
       final box = _letters[i];
       final source = Rect.fromLTRB(box.left * _wordScale, 0, box.right * _wordScale,
           _wordSize.height * _wordScale);
-      final home = box.shift(Offset(left, top - 26 * leaving * (1 + i % 3 * 0.3)));
-      final shown = t * (1 - leaving);
-      final spread = (1 - t) * 5 + leaving * 5;
-      if (spread > 0.2) {
-        _wordPaint.color = Color.fromRGBO(0, 0, 0, 0.13 * math.sin(math.pi * math.min(t, 0.92)) *
-            (1 - leaving) + 0.001);
-        for (var k = 0; k < 4; k++) {
-          final a = k * math.pi / 2 + i;
-          canvas.drawImageRect(
-              _word, source, home.shift(Offset(math.cos(a), math.sin(a)) * spread), _wordPaint);
-        }
-      }
-      _wordPaint.color = Color.fromRGBO(0, 0, 0, shown * shown);
-      canvas.drawImageRect(_word, source, home.shift(Offset(0, (1 - t) * 8)), _wordPaint);
+      // Pudar masuk sambil naik sedikit; keluar naik lebih jauh.
+      final rise = 6 * (1 - t) - 24 * leaving * (1 + i % 3 * 0.3);
+      _wordPaint.color = Color.fromRGBO(0, 0, 0, t * (1 - leaving));
+      canvas.drawImageRect(_word, source, box.shift(Offset(left, top + rise)), _wordPaint);
     }
   }
 
