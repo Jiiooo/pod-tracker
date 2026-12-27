@@ -7,6 +7,8 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
 import '../../utils/ui_helpers.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/first_load.dart';
+import '../../widgets/pod_refresh.dart';
 import '../add_config_screen.dart';
 import '../widgets/tag_filter_bar.dart';
 import '../../utils/display_names.dart';
@@ -23,7 +25,18 @@ class ArchiveView extends StatelessWidget {
     final filtering = context
         .select<PodProvider, bool>((p) => p.selectedTags.isNotEmpty);
 
-    final Widget body = archived.isEmpty && filtering
+    final loaded = context.select<PodProvider, bool>((p) => p.hasLoaded);
+    final failed = context.select<PodProvider, bool>((p) => p.syncFailed);
+    final unknown = !loaded &&
+        context.select<PodProvider, bool>((p) => p.configs.isEmpty);
+    final provider = context.read<PodProvider>();
+    if (unknown && !failed) {
+      return FirstLoad(shape: LoadShape.archive, onRetry: provider.retry);
+    }
+
+    final Widget body = unknown
+        ? const SyncFailedState()
+        : archived.isEmpty && filtering
         ? EmptyState(
             icon: Icons.filter_alt_off_rounded,
             title: tr('Tidak ada yang cocok', 'Nothing matches'),
@@ -45,7 +58,15 @@ class ArchiveView extends StatelessWidget {
             ),
           );
 
-    return Column(children: [const TagFilterBar(), Expanded(child: body)]);
+    return Column(children: [
+      const TagFilterBar(),
+      Expanded(
+        child: PodRefresh(
+          onRefresh: () => provider.syncData(fresh: true),
+          child: body,
+        ),
+      ),
+    ]);
   }
 }
 

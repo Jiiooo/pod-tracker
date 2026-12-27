@@ -6,6 +6,8 @@ import '../providers/catalog_provider.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/app_widgets.dart';
+import '../widgets/first_load.dart';
+import '../widgets/pod_refresh.dart';
 import '../utils/display_names.dart';
 import '../utils/language.dart';
 
@@ -16,14 +18,21 @@ class InfoScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLoading =
         context.select<CatalogProvider, bool>((p) => p.isLoading);
+    final failed = context.select<CatalogProvider, bool>((p) => p.failed);
     final catalogs = context
         .select<CatalogProvider, List<LiquidCategory>>((p) => p.catalogs);
+    final provider = context.read<CatalogProvider>();
 
-    if (isLoading) {
-      return Center(
-          child: CircularProgressIndicator(
-              semanticsLabel: tr('Memuat panduan', 'Loading guide')));
+    if (catalogs.isEmpty && isLoading && !failed) {
+      return FirstLoad(shape: LoadShape.guide, onRetry: provider.retry);
     }
+    return PodRefresh(
+      onRefresh: () => provider.fetchCatalogs(fresh: true),
+      child: _content(context, catalogs),
+    );
+  }
+
+  Widget _content(BuildContext context, List<LiquidCategory> catalogs) {
     if (catalogs.isEmpty) {
       return EmptyState(
         icon: Icons.menu_book_outlined,
@@ -31,7 +40,7 @@ class InfoScreen extends StatelessWidget {
         message: tr('Gagal memuat katalog panduan. Periksa koneksimu lalu coba lagi.', "Couldn't load the guide. Check your connection and try again."),
         actionLabel: tr('Coba lagi', 'Retry'),
         actionIcon: Icons.refresh_rounded,
-        onAction: context.read<CatalogProvider>().fetchCatalogs,
+        onAction: context.read<CatalogProvider>().retry,
       );
     }
 

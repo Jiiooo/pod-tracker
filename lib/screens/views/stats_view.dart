@@ -7,6 +7,8 @@ import '../../providers/pod_provider.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_tokens.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/first_load.dart';
+import '../../widgets/pod_refresh.dart';
 import '../../utils/display_names.dart';
 import '../../utils/language.dart';
 
@@ -21,13 +23,20 @@ class StatsView extends StatelessWidget {
         context.select<PodProvider, List<PodConfig>>((p) => p.configs);
     final configs = all.where((c) => !c.isDeleted).toList();
 
-    final isLoading = context.select<PodProvider, bool>((p) => p.isLoading);
-
-    if (configs.isEmpty && isLoading) {
-      return Center(
-          child: CircularProgressIndicator(
-              semanticsLabel: tr('Memuat statistik', 'Loading stats')));
+    final loaded = context.select<PodProvider, bool>((p) => p.hasLoaded);
+    final failed = context.select<PodProvider, bool>((p) => p.syncFailed);
+    final unknown = !loaded && configs.isEmpty;
+    final provider = context.read<PodProvider>();
+    if (unknown && !failed) {
+      return FirstLoad(shape: LoadShape.stats, onRetry: provider.retry);
     }
+    return PodRefresh(
+      onRefresh: () => provider.syncData(fresh: true),
+      child: unknown ? const SyncFailedState() : _content(context, configs),
+    );
+  }
+
+  Widget _content(BuildContext context, List<PodConfig> configs) {
     if (configs.isEmpty) {
       return EmptyState(
         icon: Icons.insights_rounded,

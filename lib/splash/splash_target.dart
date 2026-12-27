@@ -60,3 +60,18 @@ class _SplashTargetState extends State<SplashTarget> {
   @override
   Widget build(BuildContext context) => Opacity(opacity: _covered ? 0 : 1, child: widget.child);
 }
+
+/// Jalankan [action] begitu splash hilang. False bila tidak sedang tertutup
+/// splash: pemanggil menjalankannya sendiri.
+bool afterReveal(BuildContext context, VoidCallback action) {
+  final cover = context.getInheritedWidgetOfExactType<SplashScope>()?.notifier;
+  if (cover == null || !cover.value) return false;
+  void listen() {
+    if (cover.value) return;
+    cover.removeListener(listen);
+    action();
+  }
+
+  cover.addListener(listen);
+  return true;
+}

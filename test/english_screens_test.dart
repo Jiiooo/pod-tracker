@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -5,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+// ignore: depend_on_referenced_packages
+import 'package:http/http.dart' as http;
 
 import 'package:pod_tracker/models/pod_config.dart';
 import 'package:pod_tracker/screens/add_config_screen.dart';
@@ -283,6 +286,55 @@ void main() {
       screen('edit form with custom device', (tester) async {
         await show(
             tester, AddConfigScreen(configToEdit: samplePod('a', device: 'Caliburn')));
+      });
+
+      screen('first load stages on every tab', (tester) async {
+        await AppHarness.pump(tester, const HomeScreen(),
+            size: size,
+            scale: scale,
+            sync: false,
+            intercept: (r) => Completer<http.Response?>().future);
+        for (final icon in [
+          Icons.list_alt_rounded,
+          Icons.insights_rounded,
+          Icons.archive_rounded,
+          Icons.menu_book_rounded,
+          Icons.person_rounded,
+        ]) {
+          await tab(tester, icon);
+          scan(tester, 'loading $icon');
+        }
+        await tester.pump(const Duration(seconds: 5));
+        scan(tester, 'slow');
+        await tester.pump(const Duration(seconds: 11));
+        await settle(tester);
+        scan(tester, 'stuck');
+      });
+
+      screen('failed load and pull', (tester) async {
+        final app = await show(tester, const HomeScreen(),
+            items: [], syncFails: true);
+        expect(find.text("Data didn't load"), findsOneWidget);
+        scan(tester, 'failed');
+        await tab(tester, Icons.archive_rounded);
+        scan(tester, 'failed archive');
+        await app.box.put('a', samplePod('a', active: false));
+        await app.pods.syncData();
+        await settle(tester);
+        final finger =
+            await tester.startGesture(tester.getCenter(find.text('Mango Ice')));
+        for (var i = 0; i < 4; i++) {
+          await finger.moveBy(const Offset(0, 25));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        scan(tester, 'pulling');
+        for (var i = 0; i < 8; i++) {
+          await finger.moveBy(const Offset(0, 25));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await finger.up();
+        await settle(tester);
+        expect(find.text("Couldn't refresh. Check your internet."), findsOneWidget);
       });
 
       screen('share poster', (tester) async {

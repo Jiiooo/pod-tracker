@@ -155,6 +155,9 @@ class AppHarness {
     String nickname = 'Sam',
     String bio = 'Sweet vapes only',
     Key? boundary,
+    /// Menyela permintaan: kembalikan null untuk jawaban biasa.
+    Future<http.Response?> Function(http.Request request)? intercept,
+    bool sync = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -173,6 +176,8 @@ class AppHarness {
             jsonEncode(body), status,
             headers: {'content-type': 'application/json'}, request: request);
         final path = request.url.path;
+        final taken = await intercept?.call(request);
+        if (taken != null) return taken;
         if (path.endsWith('vape_catalogs')) return json(catalogRows);
         if (path.endsWith('profiles')) {
           return json([
@@ -215,7 +220,7 @@ class AppHarness {
       ],
       child: RepaintBoundary(key: boundary, child: MyApp.withHome(home: home)),
     ));
-    await pods.syncData();
+    if (sync) await pods.syncData();
     await settle(tester);
     return harness;
   }
