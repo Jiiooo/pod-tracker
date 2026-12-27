@@ -70,7 +70,7 @@ class DeviceSelector extends StatelessWidget {
           onChanged: (v) => onChanged(v!),
         ),
         AnimatedSize(
-          duration: Motion.of(context),
+          duration: Motion.fast,
           curve: Motion.curve,
           alignment: Alignment.topCenter,
           child: selectedDevice == 'Lainnya'

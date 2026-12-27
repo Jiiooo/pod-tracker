@@ -77,7 +77,7 @@ class _PressScaleState extends State<PressScale> {
       onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
         scale: _down ? 0.98 : 1,
-        duration: Motion.of(context, const Duration(milliseconds: 120)),
+        duration: const Duration(milliseconds: 120),
         curve: Motion.curve,
         child: widget.child,
       ),

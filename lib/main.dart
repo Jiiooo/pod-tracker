@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,8 +15,9 @@ import 'providers/auth_provider.dart';
 
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/splash_screen.dart';
 import 'screens/mandatory_profile_screen.dart';
+import 'splash/motion_binding.dart';
+import 'splash/splash_overlay.dart';
 
 Future<void> _initLocal() async {
   await Hive.initFlutter();
@@ -27,7 +29,9 @@ Future<void> _initLocal() async {
 }
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  AppBinding.ensureInitialized();
+  // Sejak frame pertama, agar pusat Flutter sama dengan pusat splash sistem.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   // Hive (lokal) dan Supabase diinisialisasi bersamaan.
   await Future.wait([
@@ -58,6 +62,29 @@ void main() async {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
+  /// Bingkai semua layar. Ikon status dan navigation bar mengikuti tema, dan
+  /// widget tidak boleh memotong animasi (keputusan pengguna, lihat AppBinding).
+  static Widget frame(BuildContext context, Widget? child) {
+    final theme = Theme.of(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (theme.brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark)
+          .copyWith(
+        statusBarColor: Colors.transparent,
+        // Gaya bawaan memberi ikon terang pada navigation bar di kedua tema.
+        systemNavigationBarIconBrightness:
+            theme.brightness == Brightness.dark ? Brightness.light : Brightness.dark,
+        systemNavigationBarColor:
+            theme.navigationBarTheme.backgroundColor ?? theme.scaffoldBackgroundColor,
+      ),
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: false),
+        child: child!,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mode = context.select<ThemeProvider, ThemeMode>((t) => t.themeMode);
@@ -67,13 +94,16 @@ class MyApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: mode,
-      home: const SplashScreen(),
+      builder: frame,
+      // Splash hanya saat proses dimulai: masuk dan keluar akun mendorong
+      // AuthWrapper / LoginScreen sendiri.
+      home: const SplashOverlay(child: AuthWrapper()),
     );
   }
 }
 
 // ==========================================
-// AUTH WRAPPER (Pengatur Arah Setelah Splash Screen)
+// AUTH WRAPPER (Pengatur Arah: masuk, profil, atau beranda)
 // ==========================================
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});

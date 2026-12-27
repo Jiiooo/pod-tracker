@@ -295,7 +295,7 @@ class _TrendChart extends StatelessWidget {
           ),
         ),
       ),
-      duration: Motion.of(context, Motion.normal),
+      duration: Motion.normal,
       curve: Motion.curve,
     );
   }
@@ -335,7 +335,7 @@ class _TasteRadar extends StatelessWidget {
         tickBorderData: grid,
         gridBorderData: grid,
       ),
-      duration: Motion.of(context, const Duration(milliseconds: 600)),
+      duration: const Duration(milliseconds: 600),
       curve: Motion.curve,
     );
   }
@@ -380,7 +380,7 @@ class _MonthlyBars extends StatelessWidget {
           ),
         ),
       ),
-      duration: Motion.of(context, Motion.normal),
+      duration: Motion.normal,
       curve: Motion.curve,
     );
   }

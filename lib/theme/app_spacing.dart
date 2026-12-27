@@ -20,7 +20,4 @@ class Motion {
   static const Duration fast = Duration(milliseconds: 200);
   static const Duration normal = Duration(milliseconds: 250);
   static const Curve curve = Curves.easeOutCubic;
-
-  static Duration of(BuildContext context, [Duration d = fast]) =>
-      MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
 }

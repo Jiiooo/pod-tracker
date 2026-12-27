@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/pod_provider.dart';
+import '../splash/splash_target.dart';
+import '../theme/app_spacing.dart';
 import 'add_config_screen.dart';
 import 'info_screen.dart';
 import 'profile_screen.dart';
@@ -61,8 +63,21 @@ class _HomeScreenState extends State<HomeScreen> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           toolbarHeight: 72,
-          title: Text(_titles[_selectedIndex],
-              style: Theme.of(context).textTheme.displaySmall),
+          title: Row(
+            children: [
+              // Logo hiasan; splash mendarat di sini.
+              ExcludeSemantics(
+                child: SplashTarget(
+                  child: Image.asset('assets/logo_foreground.png', width: 42, height: 42),
+                ),
+              ),
+              const SizedBox(width: Sp.xs),
+              Flexible(
+                child: Text(_titles[_selectedIndex],
+                    style: Theme.of(context).textTheme.displaySmall),
+              ),
+            ],
+          ),
         ),
         body: IndexedStack(index: _selectedIndex, children: _pages),
         floatingActionButton: _selectedIndex == _trackerIndex

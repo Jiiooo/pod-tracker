@@ -65,7 +65,7 @@ class TrackerView extends StatelessWidget {
         if (hasPending) const _SyncBanner(),
         Expanded(
           child: AnimatedSwitcher(
-            duration: Motion.of(context),
+            duration: Motion.fast,
             switchInCurve: Motion.curve,
             child: KeyedSubtree(
                 key: ValueKey(body.key ?? body.runtimeType), child: body),
@@ -192,7 +192,6 @@ class _ShimmerList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final animate = !MediaQuery.disableAnimationsOf(context);
     return Semantics(
       label: 'Memuat data',
       child: ListView.builder(
@@ -202,7 +201,6 @@ class _ShimmerList extends StatelessWidget {
       itemBuilder: (_, _) => Padding(
         padding: const EdgeInsets.only(bottom: Sp.m),
         child: Shimmer.fromColors(
-          enabled: animate,
           baseColor: t.surfaceRaised,
           highlightColor: t.outline,
           child: Container(

@@ -23,7 +23,7 @@ class LiquidCategory {
 }
 
 class CatalogProvider extends ChangeNotifier {
-  final _supabase = Supabase.instance.client;
+  final SupabaseClient _supabase;
 
   List<LiquidCategory> _catalogs = [];
   bool _isLoading = true;
@@ -31,7 +31,9 @@ class CatalogProvider extends ChangeNotifier {
   List<LiquidCategory> get catalogs => _catalogs;
   bool get isLoading => _isLoading;
 
-  CatalogProvider() {
+  /// Parameter opsional hanya untuk pengujian; default-nya global aplikasi.
+  CatalogProvider({SupabaseClient? client})
+      : _supabase = client ?? Supabase.instance.client {
     fetchCatalogs();
   }
 
