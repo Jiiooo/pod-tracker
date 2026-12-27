@@ -15,7 +15,7 @@
 
 [🎬 Demo](#-demo) · [📸 Screenshots](#-screenshots) · [🚀 Getting started](#-getting-started) · [🐞 Report a bug](https://github.com/Jiiooo/pod-tracker/issues/new)
 
-<img src="docs/demo.gif" alt="Pod Tracker demo: tracker list, statistics, archive and guide" width="280">
+<img src="docs/demo.gif" alt="Pod Tracker demo: vapour splash, tracker list, statistics and guide" width="280">
 
 </div>
 
@@ -36,7 +36,7 @@ A Flutter mobile app for logging and comparing pod setups: device, coil resistan
 
 ## 🎬 Demo
 
-Recorded on an Android emulator: scrolling the tracker, then the Statistics, Archive and Guide tabs. The recording shows the Indonesian UI; the app is also fully available in English.
+Recorded on an Android emulator: playing with the splash, scrolling and refreshing the tracker, then the Stats and Guide tabs. The recording shows the English UI; the app is also fully available in Indonesian.
 
 <div align="center"><img src="docs/demo.gif" alt="Demo GIF" width="280"></div>
 
