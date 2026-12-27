@@ -184,7 +184,7 @@ class EmptyState extends StatelessWidget {
     // Setinggi layar, supaya tarik-untuk-segarkan bisa dimulai di mana saja.
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
-        // Ruang untuk dok melayang (atau bilah navigasi HP).
+        // Ruang untuk menu bawah (atau bilah navigasi HP).
         padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
         child: ConstrainedBox(
           constraints: BoxConstraints(

@@ -18,7 +18,6 @@ import 'package:pod_tracker/screens/profile_screen.dart';
 import 'package:pod_tracker/screens/register_screen.dart';
 import 'package:pod_tracker/screens/set_password_screen.dart';
 import 'package:pod_tracker/screens/widgets/image_picker_card.dart';
-import 'package:pod_tracker/widgets/floating_dock.dart';
 import 'package:pod_tracker/utils/language.dart';
 import 'package:pod_tracker/widgets/share_poster.dart';
 
@@ -118,8 +117,7 @@ void main() {
               nickname: nickname);
 
       Future<void> tab(WidgetTester tester, IconData icon) async {
-        await tester.tap(find.descendant(
-            of: find.byType(FloatingDock), matching: find.byIcon(icon)).first);
+        await tester.tap(find.byKey(ValueKey(icon)));
         await settle(tester);
       }
 

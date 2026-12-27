@@ -12,8 +12,7 @@ import 'views/archive_view.dart';
 import 'views/stats_view.dart';
 import 'views/tracker_view.dart';
 import '../utils/language.dart';
-import '../widgets/app_widgets.dart';
-import '../widgets/floating_dock.dart';
+import '../widgets/pod_tab_bar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -41,23 +40,23 @@ class _HomeScreenState extends State<HomeScreen>
         tr('Profil', 'Profile'),
       ];
 
-  /// Jarak turun tombol tambah saat dok sembunyi.
-  static const _dockSpace = FloatingDock.height + FloatingDock.bottomGap;
+  /// Jarak turun tombol tambah saat menu sembunyi.
+  static const _barSpace = PodTabBar.height;
 
-  /// 0 = dok tampil, 1 = tersembunyi di bawah layar.
+  /// 0 = menu tampil, 1 = tersembunyi di bawah layar.
   late final _hide = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 260),
     animationBehavior: AnimationBehavior.preserve,
   );
-  bool _dockShown = true;
+  bool _barShown = true;
 
   /// Geseran searah yang terkumpul, agar goyangan kecil tidak dihitung.
   double _scrolled = 0;
 
-  void _showDock(bool show) {
-    if (_dockShown == show) return;
-    setState(() => _dockShown = show);
+  void _showBar(bool show) {
+    if (_barShown == show) return;
+    setState(() => _barShown = show);
     show ? _hide.reverse() : _hide.forward();
   }
 
@@ -73,25 +72,25 @@ class _HomeScreenState extends State<HomeScreen>
       if (d * _scrolled < 0) _scrolled = 0;
       _scrolled += d;
       if (_scrolled < -12 || m.extentBefore <= 0) {
-        _showDock(true);
+        _showBar(true);
       } else if (_scrolled > 12 && m.extentAfter > 0) {
         // Dengan TalkBack, menu tidak boleh hilang karena menggulir.
-        if (!MediaQuery.accessibleNavigationOf(context)) _showDock(false);
+        if (!MediaQuery.accessibleNavigationOf(context)) _showBar(false);
       }
     } else if (n is ScrollEndNotification) {
       _scrolled = 0;
-      if (m.extentBefore <= 0 || m.extentAfter <= 0) _showDock(true);
+      if (m.extentBefore <= 0 || m.extentAfter <= 0) _showBar(true);
     }
     return false;
   }
 
-  /// Isi jadi terlalu pendek untuk digulir: dok kembali.
+  /// Isi jadi terlalu pendek untuk digulir: menu kembali.
   bool _onMetrics(int page, ScrollMetricsNotification n) {
     if (page == _selectedIndex &&
         n.depth == 0 &&
         n.metrics.axis == Axis.vertical &&
         n.metrics.maxScrollExtent <= 0) {
-      _showDock(true);
+      _showBar(true);
     }
     return false;
   }
@@ -114,15 +113,13 @@ class _HomeScreenState extends State<HomeScreen>
     FocusManager.instance.primaryFocus?.unfocus();
     _scrolled = 0;
     setState(() => _selectedIndex = index);
-    _showDock(true);
+    _showBar(true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final side = FloatingDock.sideMargin(size.width);
     // Back dari tab lain kembali ke Tracker dulu, baru keluar aplikasi.
     return PopScope(
       canPop: _selectedIndex == _trackerIndex,
@@ -130,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen>
         if (!didPop) _select(_trackerIndex);
       },
       child: Scaffold(
-        // Isi lewat di belakang dok. Selagi papan ketik terbuka tidak, supaya
+        // Isi lewat di belakang menu. Selagi papan ketik terbuka tidak, supaya
         // daftar tidak memanjang ke bawah papan ketik.
         extendBody: !keyboard,
         appBar: AppBar(
@@ -165,18 +162,18 @@ class _HomeScreenState extends State<HomeScreen>
         // Kotak tombol selalu setinggi ini dan posisinya tetap: hanya tombol di
         // dalamnya yang turun, jadi papan ketik tidak membuatnya meloncat. Di
         // tab lain kotaknya kosong (snackbar mengabaikannya).
-        floatingActionButtonLocation: const _LowerFabLocation(_dockSpace),
+        floatingActionButtonLocation: const _LowerFabLocation(_barSpace),
         floatingActionButton: _selectedIndex == _trackerIndex
             ? SizedBox(
                 width: 56,
-                height: 56 + _dockSpace,
+                height: 56 + _barSpace,
                 child: AnimatedBuilder(
                   animation: _hide,
                   builder: (context, child) => Padding(
                     padding: EdgeInsets.only(
                         top: keyboard
                             ? 0
-                            : _dockSpace *
+                            : _barSpace *
                                 Curves.easeInOutCubic.transform(_hide.value)),
                     child: child,
                   ),
@@ -206,34 +203,26 @@ class _HomeScreenState extends State<HomeScreen>
               )
             // Tipe yang sama: Scaffold tidak menganimasikan pergantiannya.
             : const SizedBox.shrink(),
-        bottomNavigationBar: Padding(
-          padding: EdgeInsets.fromLTRB(
-              side, 0, side, FloatingDock.bottomGap + safeBottom),
-          child: MaxWidth(
-            width: 480,
-            child: IgnorePointer(
-              ignoring: !_dockShown,
-              child: ExcludeSemantics(
-                excluding: !_dockShown,
-                child: AnimatedBuilder(
-                  animation: _hide,
-                  builder: (context, child) => Transform.translate(
-                    // 32: bayangannya ikut hilang.
-                    offset: Offset(
-                        0,
-                        (_dockSpace + safeBottom + 32) *
-                            Curves.easeInOutCubic.transform(_hide.value)),
-                    child: child,
-                  ),
-                  child: FloatingDock(
-                    selectedIndex: _selectedIndex,
-                    onSelected: _select,
-                    items: [
-                      for (var i = 0; i < _titles.length; i++)
-                        DockItem(icon: _icons[i], label: _titles[i]),
-                    ],
-                  ),
-                ),
+        bottomNavigationBar: IgnorePointer(
+          ignoring: !_barShown,
+          child: ExcludeSemantics(
+            excluding: !_barShown,
+            child: AnimatedBuilder(
+              animation: _hide,
+              builder: (context, child) => Transform.translate(
+                offset: Offset(
+                    0,
+                    (_barSpace + safeBottom + 1) *
+                        Curves.easeInOutCubic.transform(_hide.value)),
+                child: child,
+              ),
+              child: PodTabBar(
+                selectedIndex: _selectedIndex,
+                onSelected: _select,
+                tabs: [
+                  for (var i = 0; i < _titles.length; i++)
+                    PodTab(icon: _icons[i], label: _titles[i]),
+                ],
               ),
             ),
           ),

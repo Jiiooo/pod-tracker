@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -18,30 +19,36 @@ import 'package:pod_tracker/screens/views/archive_view.dart';
 import 'package:pod_tracker/screens/views/stats_view.dart';
 import 'package:pod_tracker/screens/views/tracker_view.dart';
 import 'package:pod_tracker/theme/app_theme.dart';
+import 'package:pod_tracker/theme/app_tokens.dart';
 import 'package:pod_tracker/utils/language.dart';
-import 'package:pod_tracker/widgets/floating_dock.dart';
+import 'package:pod_tracker/widgets/pod_tab_bar.dart';
 
 import 'support/app_harness.dart';
 
-/// Dok navigasi melayang: ketuk, geser, ukuran, sembunyi, dan ruang di bawah.
+/// Menu bawah "pod terisi": isi cairan, ketuk, geser, ukuran, sembunyi, ruang.
 
 const labelsId = ['Statistik', 'Arsip', 'Tracker', 'Panduan', 'Profil'];
 const labelsEn = ['Stats', 'Archive', 'Tracker', 'Guide', 'Profile'];
 
-final dock = find.byType(FloatingDock);
-final fab = find.byType(FloatingActionButton);
-Finder tabAt(int i) => find.byKey(ValueKey('dock-tab-$i'));
+const icons = [
+  Icons.insights_rounded,
+  Icons.archive_rounded,
+  Icons.list_alt_rounded,
+  Icons.menu_book_rounded,
+  Icons.person_rounded,
+];
 
-/// Batas pil cairan, dalam koordinat layar.
-Rect pill(WidgetTester tester) {
-  final clip = find.descendant(of: dock, matching: find.byType(ClipPath));
-  final box = tester.renderObject<RenderBox>(clip);
-  final path = tester.widget<ClipPath>(clip).clipper!.getClip(box.size);
-  return path.getBounds().shift(box.localToGlobal(Offset.zero));
-}
+final bar = find.byType(PodTabBar);
+final fab = find.byType(FloatingActionButton);
+Finder tabAt(int i) => find.byKey(ValueKey(icons[i]));
+
+PodTabBarState state(WidgetTester tester) => tester.state<PodTabBarState>(bar);
+PodLiquid liquid(WidgetTester tester) => state(tester).liquid;
+List<double> levels(WidgetTester tester) => [...liquid(tester).levels];
+List<double> only(int i) => [for (var p = 0; p < 5; p++) p == i ? 1.0 : 0.0];
 
 int selected(WidgetTester tester) =>
-    tester.widget<FloatingDock>(dock).selectedIndex;
+    tester.widget<PodTabBar>(bar).selectedIndex;
 
 List<PodConfig> many() => [
   for (var i = 0; i < 4; i++) samplePod('p$i', liquid: 'Aktif $i'),
@@ -49,45 +56,38 @@ List<PodConfig> many() => [
     samplePod('a$i', liquid: 'Lama $i', active: false),
 ];
 
-/// Dok sendirian, tanpa layar aplikasi.
+/// Menu sendirian, tanpa layar aplikasi.
 Widget alone({
   ThemeData? theme,
   double scale = 1,
   bool disableAnimations = false,
   List<String> labels = labelsId,
   ValueChanged<int>? onSelected,
+  List<IconData> glyphs = icons,
 }) {
   var sel = 0;
   return MaterialApp(
     theme: theme ?? AppTheme.dark,
+    debugShowCheckedModeBanner: false,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(
         textScaler: TextScaler.linear(scale),
         disableAnimations: disableAnimations,
       ),
-      child: child!,
+      child: RepaintBoundary(key: const ValueKey('foto'), child: child!),
     ),
     home: StatefulBuilder(
       builder: (context, set) => Scaffold(
-        body: Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: FloatingDock.sideMargin(
-                MediaQuery.sizeOf(context).width,
-              ),
-            ),
-            child: FloatingDock(
-              selectedIndex: sel,
-              onSelected: (i) {
-                onSelected?.call(i);
-                set(() => sel = i);
-              },
-              items: [
-                for (final l in labels) DockItem(icon: Icons.circle, label: l),
-              ],
-            ),
-          ),
+        bottomNavigationBar: PodTabBar(
+          selectedIndex: sel,
+          onSelected: (i) {
+            onSelected?.call(i);
+            set(() => sel = i);
+          },
+          tabs: [
+            for (var i = 0; i < 5; i++)
+              PodTab(icon: glyphs[i], label: labels[i]),
+          ],
         ),
       ),
     ),
@@ -123,7 +123,7 @@ void main() {
   late Directory tmp;
 
   setUpAll(() async {
-    tmp = Directory.systemTemp.createTempSync('pod_dock_');
+    tmp = Directory.systemTemp.createTempSync('pod_tabs_');
     Hive.init(tmp.path);
     Hive.registerAdapter(PodConfigAdapter());
     await loadAppFont();
@@ -169,10 +169,127 @@ void main() {
   }
 
   bool hidden(WidgetTester tester) =>
-      tester.getRect(dock).top >= tester.view.physicalSize.height;
+      tester.getRect(bar).top >= tester.view.physicalSize.height;
+
+  group('isi pod', () {
+    testWidgets('diam: pod aktif penuh, lainnya kosong, ticker mati', (
+      tester,
+    ) async {
+      await tester.pumpWidget(alone());
+      expect(levels(tester), only(0));
+      expect(state(tester).ticking, isFalse);
+      expect(tester.binding.transientCallbackCount, 0);
+      await tester.tap(tabAt(3));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      // Yang lama surut selagi yang baru terisi.
+      expect(levels(tester)[0], inExclusiveRange(0, 1));
+      expect(levels(tester)[3], inExclusiveRange(0, 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(levels(tester), only(3));
+      await tester.pumpAndSettle();
+      expect(state(tester).ticking, isFalse);
+    });
+
+    testWidgets('uap terbatas, lalu hilang dan ticker berhenti', (
+      tester,
+    ) async {
+      await tester.pumpWidget(alone());
+      await tester.tap(tabAt(4));
+      var shown = 0;
+      var oldest = 0.0;
+      for (var f = 0; f < 100; f++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final ages = liquid(tester).puffAge.where((a) => a >= 0).toList();
+        expect(ages.length, lessThanOrEqualTo(1));
+        if (ages.isNotEmpty) {
+          shown++;
+          oldest = math.max(oldest, ages.single);
+        }
+      }
+      expect(shown, greaterThan(0));
+      expect(oldest, lessThan(PodLiquid.puffLife));
+      expect(shown * 16, lessThanOrEqualTo(800));
+      expect(liquid(tester).puffAge, everyElement(-1));
+      expect(state(tester).ticking, isFalse);
+    });
+
+    testWidgets('selesai geser di tab baru: satu uap kecil', (tester) async {
+      await tester.pumpWidget(alone());
+      final finger = await tester.startGesture(tester.getCenter(tabAt(0)));
+      await finger.moveTo(tester.getCenter(tabAt(1)));
+      await finger.moveTo(tester.getCenter(tabAt(2)));
+      await tester.pumpAndSettle();
+      expect(liquid(tester).puffAge, everyElement(-1));
+      await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(liquid(tester).puffAge[2], greaterThanOrEqualTo(0));
+      expect(liquid(tester).puffCount[2], 1);
+      await tester.pumpAndSettle();
+      expect(liquid(tester).puffAge, everyElement(-1));
+
+      // Kembali ke tab asal: tanpa uap.
+      final back = await tester.startGesture(tester.getCenter(tabAt(2)));
+      await back.moveTo(tester.getCenter(tabAt(3)));
+      await back.moveTo(tester.getCenter(tabAt(2)));
+      await back.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(liquid(tester).puffAge, everyElement(-1));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('pod aktif diketuk lagi: guncang, uap, satu getaran', (
+      tester,
+    ) async {
+      final buzz = haptics(tester);
+      final seen = <int>[];
+      await tester.pumpWidget(alone(onSelected: seen.add));
+      await tester.tap(tabAt(0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(liquid(tester).shaking[0], greaterThan(0));
+      expect(liquid(tester).puffAge[0], greaterThanOrEqualTo(0));
+      expect(levels(tester), only(0));
+      expect(seen, isEmpty);
+      expect(buzz, ['HapticFeedbackType.lightImpact']);
+      await tester.pumpAndSettle();
+      expect(liquid(tester).shaking[0], 0);
+      expect(state(tester).ticking, isFalse);
+    });
+
+    testWidgets('ketukan beruntun lanjut dari tinggi sekarang', (tester) async {
+      await tester.pumpWidget(alone());
+      await tester.tap(tabAt(4));
+      await tester.pump();
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      for (final next in [1, 3, 0]) {
+        final before = levels(tester);
+        final sizes = [for (var i = 0; i < 5; i++) tester.getSize(tabAt(i))];
+        await tester.tap(tabAt(next));
+        await tester.pump();
+        for (var p = 0; p < 5; p++) {
+          expect(levels(tester)[p], moreOrLessEquals(before[p], epsilon: 0.01));
+          expect(tester.getSize(tabAt(p)), sizes[p]);
+        }
+        for (var f = 0; f < 6; f++) {
+          final last = levels(tester);
+          await tester.pump(const Duration(milliseconds: 16));
+          for (var p = 0; p < 5; p++) {
+            expect((levels(tester)[p] - last[p]).abs(), lessThan(0.15));
+          }
+        }
+      }
+      await tester.pumpAndSettle();
+      expect(levels(tester), only(0));
+    });
+  });
 
   group('ketuk dan geser', () {
-    testWidgets('ketuk memilih tab, satu getaran tiap pindah', (tester) async {
+    testWidgets('ketuk memilih tab, satu getaran tiap ketukan', (tester) async {
       final buzz = haptics(tester);
       await tester.pumpWidget(alone());
       for (final i in [3, 1, 4, 0]) {
@@ -181,40 +298,55 @@ void main() {
         expect(selected(tester), i);
       }
       expect(buzz.length, 4);
-      await tester.tap(tabAt(0));
+    });
+
+    testWidgets('di antara dua pod, keduanya terisi sebagian', (tester) async {
+      await tester.pumpWidget(alone());
+      final a = tester.getCenter(tabAt(1)), b = tester.getCenter(tabAt(2));
+      final finger = await tester.startGesture(tester.getCenter(tabAt(0)));
+      await finger.moveTo(a);
+      await finger.moveTo(Offset.lerp(a, b, 0.5)!);
       await tester.pumpAndSettle();
-      expect(buzz.length, 4);
+      expect(levels(tester)[1], moreOrLessEquals(0.5, epsilon: 0.01));
+      expect(levels(tester)[2], moreOrLessEquals(0.5, epsilon: 0.01));
+      expect(levels(tester)[0], 0);
+      expect(state(tester).ticking, isFalse);
+      await finger.moveTo(Offset.lerp(a, b, 0.75)!);
+      await tester.pumpAndSettle();
+      expect(levels(tester)[2], moreOrLessEquals(0.75, epsilon: 0.01));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(levels(tester), only(2));
     });
 
     for (final width in [360.0, 800.0]) {
-      testWidgets('geser jari membawa pil dari tab ke tab, $width dp', (
+      testWidgets('geser jari membawa cairan dari tab ke tab, $width dp', (
         tester,
       ) async {
         sized(tester, width);
         final buzz = haptics(tester);
         final seen = <int>[];
         await tester.pumpWidget(alone(onSelected: seen.add));
+        final y = tester.getCenter(bar).dy;
         final finger = await tester.startGesture(tester.getCenter(tabAt(0)));
-        final end = tester.getRect(dock).right - 20;
+        final end = tester.getRect(tabAt(4)).right - 10;
         for (var x = tester.getCenter(tabAt(0)).dx; x < end; x += 6) {
-          await finger.moveTo(Offset(x, tester.getCenter(dock).dy));
+          await finger.moveTo(Offset(x, y));
           await tester.pump(const Duration(milliseconds: 16));
         }
         expect(seen, [1, 2, 3, 4]);
         expect(buzz.length, 4);
         // Balik lagi: tiap tab sekali, tanpa bolak-balik di batas.
         seen.clear();
-        for (var x = end; x > 30; x -= 6) {
-          await finger.moveTo(Offset(x, tester.getCenter(dock).dy));
+        final start = tester.getRect(tabAt(0)).left + 10;
+        for (var x = end; x > start; x -= 6) {
+          await finger.moveTo(Offset(x, y));
           await tester.pump(const Duration(milliseconds: 16));
         }
         expect(seen, [3, 2, 1, 0]);
         await finger.up();
         await tester.pumpAndSettle();
-        expect(
-          pill(tester).center.dx,
-          moreOrLessEquals(tester.getCenter(tabAt(0)).dx, epsilon: 1),
-        );
+        expect(levels(tester), only(0));
         expect(tester.binding.transientCallbackCount, 0);
       });
     }
@@ -228,17 +360,18 @@ void main() {
         right: 32,
       );
       await tester.pumpWidget(alone());
-      // Naik miring dari dok.
+      // Naik miring dari menu.
       await tester.dragFrom(tester.getCenter(tabAt(0)), const Offset(60, -200));
       await tester.pumpAndSettle();
       expect(selected(tester), 0);
       // Mulai di tepi layar.
       await tester.dragFrom(
-        Offset(20, tester.getCenter(dock).dy),
+        Offset(20, tester.getCenter(bar).dy),
         const Offset(250, 0),
       );
       await tester.pumpAndSettle();
       expect(selected(tester), 0);
+      expect(levels(tester), only(0));
       // Sedikit goyang saat mengetuk tetap dihitung ketukan.
       final finger = await tester.startGesture(tester.getCenter(tabAt(2)));
       await finger.moveBy(const Offset(4, 6));
@@ -246,91 +379,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(selected(tester), 2);
     });
-
-    testWidgets('ketukan beruntun lanjut dari posisi sekarang', (tester) async {
-      await tester.pumpWidget(alone());
-      await tester.tap(tabAt(4));
-      await tester.pump();
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      for (final next in [1, 3, 0]) {
-        final before = pill(tester);
-        final widths = [for (var i = 0; i < 5; i++) tester.getSize(tabAt(i))];
-        await tester.tap(tabAt(next));
-        await tester.pump();
-        expect(pill(tester).left, moreOrLessEquals(before.left, epsilon: 1));
-        expect(pill(tester).right, moreOrLessEquals(before.right, epsilon: 1));
-        for (var i = 0; i < 5; i++) {
-          expect(
-            tester.getSize(tabAt(i)).width,
-            moreOrLessEquals(widths[i].width, epsilon: 0.5),
-          );
-        }
-        await tester.pump(const Duration(milliseconds: 48));
-      }
-      await tester.pumpAndSettle();
-    });
   });
 
   group('ukuran', () {
     for (final width in [320.0, 360.0, 411.0]) {
       for (final scale in [1.0, 2.0]) {
-        testWidgets('pas di $width dp, huruf $scale, di tiap frame', (
-          tester,
-        ) async {
-          sized(tester, width);
-          await tester.pumpWidget(alone(scale: scale));
-          final box = tester.getRect(dock);
-          for (final i in [4, 0, 3, 1, 2]) {
-            await tester.tap(tabAt(i));
-            for (var f = 0; f < 32; f++) {
-              await tester.pump(const Duration(milliseconds: 16));
-              var total = 0.0;
+        for (final (lang, labels) in [('id', labelsId), ('en', labelsEn)]) {
+          testWidgets('lima label utuh di $width dp, huruf $scale, $lang', (
+            tester,
+          ) async {
+            sized(tester, width);
+            await tester.pumpWidget(alone(scale: scale, labels: labels));
+            expect(tester.getSize(bar).height, PodTabBar.height);
+            expect(PodTabBar.height, lessThanOrEqualTo(80));
+            for (var i = 0; i < 5; i++) {
+              await tester.tap(tabAt(i));
+              await tester.pumpAndSettle();
               for (var t = 0; t < 5; t++) {
-                final size = tester.getSize(tabAt(t));
-                expect(size.width, greaterThanOrEqualTo(48));
-                expect(size.height, greaterThanOrEqualTo(48));
-                total += size.width;
+                final slot = tester.getRect(tabAt(t));
+                expect(slot.width, moreOrLessEquals(width / 5, epsilon: 0.01));
+                expect(slot.height, PodTabBar.height);
+                final text = find.text(labels[t]);
+                final rect = tester.getRect(text);
+                expect(rect.left, greaterThanOrEqualTo(slot.left));
+                expect(rect.right, lessThanOrEqualTo(slot.right));
+                expect(rect.bottom, lessThanOrEqualTo(slot.bottom));
+                expect(
+                  tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+                  isFalse,
+                );
+                // Huruf biasa tidak perlu diperkecil.
+                if (scale == 1) {
+                  expect(
+                    rect.width,
+                    moreOrLessEquals(tester.getSize(text).width, epsilon: 0.01),
+                  );
+                }
               }
-              expect(total, lessThanOrEqualTo(box.width));
-              final p = pill(tester);
-              expect(p.left, greaterThanOrEqualTo(box.left));
-              expect(p.right, lessThanOrEqualTo(box.right));
               expect(tester.takeException(), isNull);
             }
-            // Label aktif utuh di dalam pil.
-            final label = tester.getRect(find.text(labelsId[i]));
-            expect(label.left, greaterThan(pill(tester).left));
-            expect(label.right, lessThan(pill(tester).right));
-          }
-        });
-      }
-    }
-
-    for (final (lang, labels) in [
-      (AppLanguage.id, labelsId),
-      (AppLanguage.en, labelsEn),
-    ]) {
-      testWidgets('label aktif tidak diperkecil di 360 dp, ${lang.name}', (
-        tester,
-      ) async {
-        sized(tester, 360);
-        await tester.pumpWidget(alone(labels: labels));
-        for (var i = 0; i < 5; i++) {
-          await tester.tap(tabAt(i));
-          await tester.pumpAndSettle();
-          final label = find.text(labels[i]);
-          expect(
-            tester.getRect(label).width,
-            moreOrLessEquals(tester.getSize(label).width, epsilon: 0.01),
-          );
-          expect(
-            tester.getCenter(label).dy,
-            moreOrLessEquals(pill(tester).center.dy, epsilon: 1),
-          );
+          });
         }
-      });
+      }
     }
   });
 
@@ -368,24 +458,76 @@ void main() {
       ('gelap', AppTheme.dark),
       ('terang', AppTheme.light),
     ]) {
-      testWidgets('warna pil dan kontras tema $name', (tester) async {
-        await tester.pumpWidget(alone(theme: theme));
-        final liquid = tester.widget<ColoredBox>(
-          find.descendant(
-            of: find.descendant(of: dock, matching: find.byType(ClipPath)),
-            matching: find.byType(ColoredBox),
-          ),
-        );
-        final ink = tester.widget<Text>(find.text('Statistik')).style!.color!;
-        expect(liquid.color, theme.colorScheme.primary);
-        final a = liquid.color.computeLuminance() + 0.05;
-        final b = ink.computeLuminance() + 0.05;
-        expect(a > b ? a / b : b / a, greaterThanOrEqualTo(4.5));
-      });
-
-      testWidgets('navigation bar HP sewarna halaman, tema $name', (
+      testWidgets('warna label, cairan, dan kontras tema $name', (
         tester,
       ) async {
+        await tester.pumpWidget(alone(theme: theme));
+        double ratio(Color x, Color y) {
+          final a = x.computeLuminance() + 0.05;
+          final b = y.computeLuminance() + 0.05;
+          return a > b ? a / b : b / a;
+        }
+
+        final scheme = theme.colorScheme;
+        final active = tester.widget<Text>(find.text('Statistik')).style!;
+        final idle = tester.widget<Text>(find.text('Arsip')).style!;
+        expect(active.color, scheme.primary);
+        expect(active.fontWeight, FontWeight.w800);
+        expect(ratio(active.color!, scheme.surface), greaterThanOrEqualTo(4.5));
+        expect(ratio(idle.color!, scheme.surface), greaterThanOrEqualTo(4.5));
+        expect(
+          ratio(scheme.onPrimary, scheme.primary),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+
+      testWidgets('ikon berganti warna tepat di permukaan, tema $name', (
+        tester,
+      ) async {
+        // Font ikon tidak ada di tes; huruf biasa digambar kotak penuh.
+        const boxes = [
+          IconData(0x41),
+          IconData(0x42),
+          IconData(0x43),
+          IconData(0x44),
+          IconData(0x45),
+        ];
+        Finder box(int i) => find.byKey(ValueKey(boxes[i]));
+        await tester.pumpWidget(alone(theme: theme, glyphs: boxes));
+        final a = tester.getCenter(box(1)), b = tester.getCenter(box(2));
+        final finger = await tester.startGesture(tester.getCenter(box(0)));
+        await finger.moveTo(a);
+        await finger.moveTo(Offset.lerp(a, b, 0.5)!);
+        await tester.pumpAndSettle();
+
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('foto')),
+        );
+        final image = (await tester.runAsync(() => boundary.toImage()))!;
+        final bytes = (await tester.runAsync(() => image.toByteData()))!;
+        int pixel(double x, double y) {
+          final at = (y.round() * image.width + x.round()) * 4;
+          return (bytes.getUint8(at) << 16) |
+              (bytes.getUint8(at + 1) << 8) |
+              bytes.getUint8(at + 2);
+        }
+
+        int rgb(Color c) => c.toARGB32() & 0xffffff;
+        final top = tester.getRect(bar).top;
+        final x = a.dx;
+        expect(
+          pixel(x, top + 27),
+          rgb(theme.extension<AppTokens>()!.textSecondary),
+        );
+        expect(pixel(x, top + 42), rgb(theme.colorScheme.onPrimary));
+        // Cairannya sendiri, di samping ikon.
+        expect(pixel(x - 15, top + 44), rgb(theme.colorScheme.primary));
+        image.dispose();
+        await finger.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('navigation bar HP sewarna menu, tema $name', (tester) async {
         await show(
           tester,
           mode: theme.brightness == Brightness.dark
@@ -397,7 +539,7 @@ void main() {
         );
         expect(
           region.value.systemNavigationBarColor,
-          theme.scaffoldBackgroundColor,
+          theme.colorScheme.surface,
         );
       });
     }
@@ -406,15 +548,28 @@ void main() {
       await tester.pumpWidget(alone(disableAnimations: true));
       await tester.tap(tabAt(4));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 80));
-      final mid = pill(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      final mid = levels(tester)[4];
+      expect(mid, inExclusiveRange(0, 1));
       expect(tester.binding.transientCallbackCount, greaterThan(0));
       await tester.pumpAndSettle();
-      expect(
-        mid.center.dx,
-        isNot(moreOrLessEquals(pill(tester).center.dx, epsilon: 4)),
-      );
+      expect(levels(tester), only(4));
       expect(tester.binding.transientCallbackCount, 0);
+    });
+
+    testWidgets('Kembali saat jari masih menggeser menang', (tester) async {
+      await show(tester);
+      final finger = await tester.startGesture(tester.getCenter(tabAt(2)));
+      await finger.moveTo(tester.getCenter(tabAt(3)));
+      await finger.moveTo(tester.getCenter(tabAt(4)));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      await finger.moveBy(const Offset(4, 0));
+      await finger.up();
+      await settle(tester);
+      expect(selected(tester), 2);
+      expect(levels(tester), only(2));
     });
 
     testWidgets('Kembali dari tab lain menuju Tracker', (tester) async {
@@ -459,7 +614,7 @@ void main() {
       expect(hidden(tester), isFalse);
     });
 
-    testWidgets('isi mendadak pendek: dok kembali', (tester) async {
+    testWidgets('isi mendadak pendek: menu kembali', (tester) async {
       final app = await show(tester);
       await go(tester, 1);
       await scroll(tester, -250);
@@ -487,52 +642,55 @@ void main() {
       await tester.drag(find.text('Aktif 0'), const Offset(-330, 0));
       await settle(tester);
       expect(hidden(tester), isFalse);
-      // Snackbar arsip berada di atas dok.
+      // Snackbar arsip berada di atas menu.
       expect(
         tester.getRect(find.byType(SnackBar)).bottom,
-        lessThanOrEqualTo(tester.getRect(dock).top),
+        lessThanOrEqualTo(tester.getRect(bar).top),
       );
     });
 
-    testWidgets('tarik untuk segarkan tidak membuat dok berkedip', (
+    testWidgets('tarik untuk segarkan tidak membuat menu berkedip', (
       tester,
     ) async {
       await show(tester);
-      final top = tester.getRect(dock).top;
+      final top = tester.getRect(bar).top;
       final finger = await tester.startGesture(const Offset(180, 330));
       for (var i = 0; i < 12; i++) {
         await finger.moveBy(const Offset(0, 25));
         await tester.pump(const Duration(milliseconds: 16));
-        expect(tester.getRect(dock).top, top);
+        expect(tester.getRect(bar).top, top);
       }
       await finger.up();
       for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 16));
-        expect(tester.getRect(dock).top, top);
+        expect(tester.getRect(bar).top, top);
       }
       await settle(tester);
     });
 
-    testWidgets('tombol tambah selalu di atas dok dan ikut turun', (
+    testWidgets('tombol tambah selalu di atas menu dan ikut turun', (
       tester,
     ) async {
       await show(tester);
       final high = tester.getRect(fab);
-      expect(tester.getRect(dock).top - high.bottom, greaterThanOrEqualTo(12));
+      expect(tester.getRect(bar).top - high.bottom, greaterThanOrEqualTo(12));
       for (final dy in [-250.0, 120.0]) {
         await tester.dragFrom(const Offset(180, 450), Offset(0, dy));
         for (var f = 0; f < 25; f++) {
           await tester.pump(const Duration(milliseconds: 16));
           expect(
             tester.getRect(fab).bottom,
-            lessThanOrEqualTo(tester.getRect(dock).top),
+            lessThanOrEqualTo(tester.getRect(bar).top),
           );
         }
       }
       await settle(tester);
       await scroll(tester, -250);
       final low = tester.getRect(fab);
-      expect(low.top, moreOrLessEquals(high.top + 76, epsilon: 0.5));
+      expect(
+        low.top,
+        moreOrLessEquals(high.top + PodTabBar.height, epsilon: 0.5),
+      );
       expect(low.bottom, lessThanOrEqualTo(780));
       // Tetap bisa diketuk di posisi bawah.
       await tester.tapAt(low.center);
@@ -550,7 +708,7 @@ void main() {
       ProfileScreen,
     ];
 
-    /// Gulir tab ke ujung, lalu pastikan semua teksnya di atas dok.
+    /// Gulir tab ke ujung, lalu pastikan semua teksnya di atas menu.
     Future<void> reachable(WidgetTester tester, int i) async {
       await go(tester, i);
       final page = find.byType(pages[i]);
@@ -570,24 +728,26 @@ void main() {
         final bottom = tester.getRect(texts.at(t)).bottom;
         if (bottom > lowest) lowest = bottom;
       }
-      // Tombol "gulir ke ujung" tidak menyembunyikan dok.
+      // Tombol "gulir ke ujung" tidak menyembunyikan menu.
       expect(hidden(tester), isFalse);
       expect(
         lowest,
-        lessThanOrEqualTo(tester.getRect(dock).top),
+        lessThanOrEqualTo(tester.getRect(bar).top),
         reason: 'tab $i',
       );
     }
 
     for (final scale in [1.0, 2.0]) {
-      testWidgets('item terakhir tiap tab bisa di atas dok, huruf $scale', (
+      testWidgets('item terakhir tiap tab bisa di atas menu, huruf $scale', (
         tester,
       ) async {
         await show(tester, scale: scale);
         tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
         tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
         await settle(tester);
-        expect(tester.getRect(dock).bottom, 780 - 48 - 12);
+        // Menempel di tepi; safe area ada di dalam menu.
+        expect(tester.getRect(bar).bottom, 780);
+        expect(tester.getRect(bar).height, PodTabBar.height + 48);
         for (var i = 0; i < 5; i++) {
           await reachable(tester, i);
         }
@@ -651,7 +811,7 @@ void main() {
       }
     });
 
-    testWidgets('snackbar di tab lain tepat di atas dok', (tester) async {
+    testWidgets('snackbar di tab lain tepat di atas menu', (tester) async {
       await show(tester);
       await go(tester, 1);
       ScaffoldMessenger.of(
@@ -659,7 +819,7 @@ void main() {
       ).showSnackBar(const SnackBar(content: Text('x')));
       await settle(tester);
       final gap =
-          tester.getRect(dock).top -
+          tester.getRect(bar).top -
           tester
               .getRect(
                 find
@@ -673,13 +833,13 @@ void main() {
       expect(gap, inInclusiveRange(0, 16));
     });
 
-    testWidgets('papan ketik tidak mengangkat dok', (tester) async {
+    testWidgets('papan ketik tidak mengangkat menu', (tester) async {
       await show(tester);
-      final rest = tester.getRect(dock);
+      final rest = tester.getRect(bar);
       await tester.tap(find.byType(TextField));
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await settle(tester);
-      expect(tester.getRect(dock), rest);
+      expect(tester.getRect(bar), rest);
       // Isi berhenti di atas papan ketik, tombol tambah juga.
       expect(tester.getRect(find.byType(IndexedStack).first).bottom, 480);
       expect(tester.getRect(fab).bottom, lessThanOrEqualTo(480));
