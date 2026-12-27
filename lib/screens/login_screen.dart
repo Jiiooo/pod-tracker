@@ -49,7 +49,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _loginEmail() async {
     final auth = context.read<AuthProvider>();
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      _popup(tr('Form tidak lengkap', 'Form incomplete'),
+      _popup(tr('Form tidak lengkap', 'Missing details'),
           tr('Email dan password wajib diisi untuk melanjutkan.', 'Enter your email and password to continue.'),
           Icons.warning_amber_rounded, context.tokens.warning);
       return;

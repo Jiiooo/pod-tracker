@@ -40,7 +40,7 @@ class AuthProvider extends ChangeNotifier {
       // Pembatalan oleh user ditangani di blok catch (authenticate() melempar exception).
       final googleAuth = googleUser.authentication;
       final idToken = googleAuth.idToken;
-      if (idToken == null) throw tr('Token masuk Google tidak ditemukan.', 'Google sign-in returned no ID token.');
+      if (idToken == null) throw tr('Masuk dengan Google tidak berhasil. Coba lagi.', "Google sign-in didn't work. Try again.");
 
       final AuthResponse res = await _supabase.auth.signInWithIdToken(
         provider: OAuthProvider.google,

@@ -20,7 +20,7 @@ class RegisterScreen extends StatelessWidget {
           MaterialPageRoute(builder: (_) => const SetPasswordScreen()));
     } else {
       showMessageDialog(context,
-          title: tr('Pendaftaran ditolak', 'Sign-up declined'),
+          title: tr('Pendaftaran ditolak', "Couldn't sign up"),
           message: error,
           icon: Icons.warning_amber_rounded,
           color: context.tokens.warning);

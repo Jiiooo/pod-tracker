@@ -45,7 +45,7 @@ const _guideEnglish = {
   'Airflow: Setengah tertutup': 'Airflow: Half closed',
   'Resistance: 0.8 Ohm (Jika cartridge tersedia)': 'Resistance: 0.8 Ohm (if the cartridge is available)',
   'Airflow: Ditutup hampir rapat (Tight MTL)': 'Airflow: Almost closed (Tight MTL)',
-  'Catatan: Kurang maksimal jika dipaksa pakai 0.6 Ohm': "Note: Won't perform well if forced onto 0.6 Ohm",
+  'Catatan: Kurang maksimal jika dipaksa pakai 0.6 Ohm': 'Note: Not ideal on 0.6 Ohm',
   'Airflow: Hampir tertutup rapat (Tight MTL)': 'Airflow: Almost fully closed (Tight MTL)',
   'Catatan: Jangan gunakan 0.4 Ohm atau 0.6 Ohm untuk Saltnic tinggi!': "Note: Don't use 0.4 Ohm or 0.6 Ohm with high-strength saltnic!",
   'Airflow: Hampir tertutup rapat': 'Airflow: Almost fully closed',

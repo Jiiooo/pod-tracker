@@ -108,7 +108,7 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> {
             obscureText: _obscureText,
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
-                labelText: tr('Password baru (min. 6 karakter)', 'New password (min. 6)'),
+                labelText: tr('Password baru (min. 6 karakter)', 'New password (6+ characters)'),
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: toggle),
           ),

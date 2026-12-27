@@ -46,7 +46,7 @@ class _MandatoryProfileScreenState extends State<MandatoryProfileScreen> {
     final t = context.tokens;
     if (_nicknameController.text.trim().isEmpty ||
         _bioController.text.trim().isEmpty) {
-      _popup(tr('Form tidak lengkap', 'Form incomplete'), tr('Nama panggilan dan deskripsi wajib diisi ya.', 'Add a nickname and a short bio.'),
+      _popup(tr('Form tidak lengkap', 'Missing details'), tr('Nama panggilan dan deskripsi wajib diisi ya.', 'Add a nickname and a short bio.'),
           Icons.warning_amber_rounded, t.warning);
       return;
     }
